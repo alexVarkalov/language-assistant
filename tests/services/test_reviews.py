@@ -50,11 +50,16 @@ async def test_apply_grade_updates_repo_and_returns_result() -> None:
     repo.get.return_value = _card()
     service = ReviewService(repo)
 
+    before = datetime.now(tz=UTC)
     result = await service.apply_grade(card_id=10, user_id=123, quality=5)
 
     assert result is not None
     assert result.repetition >= 1
     repo.update_srs.assert_awaited_once()
+    kwargs = repo.update_srs.await_args.kwargs
+    # The grade and its time go down with the new schedule, for the review log.
+    assert kwargs["quality"] == 5
+    assert before <= kwargs["reviewed_at"] < kwargs["next_review_at"]
 
 
 @pytest.mark.asyncio

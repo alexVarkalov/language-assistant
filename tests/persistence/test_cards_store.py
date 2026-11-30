@@ -7,6 +7,7 @@ import pytest
 
 from tests.persistence.fakes import FakeInsert, FakeSession, FakeSessionFactory
 from vocab_bot.persistence.cards import CardStore
+from vocab_bot.persistence.models import ReviewLogRecord
 
 
 class CardsDb(CardStore):
@@ -163,23 +164,36 @@ def test_count_due_cards_for_user_sync_none_is_zero(monkeypatch: pytest.MonkeyPa
     assert db._count_due_cards_for_user_sync(user_id=7) == 0
 
 
-def test_update_card_srs_sync_updates_fields() -> None:
-    record = SimpleNamespace(
-        ease_factor=2.5,
-        interval_days=1.0,
-        repetition=1,
-        next_review_at=datetime(2026, 1, 1, tzinfo=UTC),
-    )
+def test_update_card_srs_sync_updates_fields_and_logs_the_review() -> None:
+    due = datetime(2026, 1, 1, tzinfo=UTC)
+    record = SimpleNamespace(ease_factor=2.5, interval_days=1.0, repetition=1, next_review_at=due)
     session = FakeSession(scalar_results=[record])
     db = CardsDb(session)
 
-    when = datetime(2026, 1, 2, 12, 0, tzinfo=UTC) + timedelta(seconds=1)
-    db._update_card_srs_sync(1, 2, 2.7, 3.0, 2, when)
+    when = datetime(2026, 1, 5, 12, 0, tzinfo=UTC) + timedelta(microseconds=7)
+    reviewed = datetime(2026, 1, 2, 12, 0, 0, 500, tzinfo=UTC)
+    db._update_card_srs_sync(1, 2, 2.7, 3.0, 2, when, 3, reviewed)
 
-    assert record.ease_factor == 2.7
-    assert record.interval_days == 3.0
-    assert record.repetition == 2
+    assert (record.ease_factor, record.interval_days, record.repetition) == (2.7, 3.0, 2)
+    assert record.next_review_at == datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
+    (log,) = session.added
+    assert isinstance(log, ReviewLogRecord)
+    # The log keeps the card as it was shown, and what the grade made of it.
+    assert (log.card_id, log.user_id, log.quality) == (1, 2, 3)
+    assert log.reviewed_at == datetime(2026, 1, 2, 12, 0, tzinfo=UTC)
+    assert (log.due_at, log.ease_factor_before, log.interval_days_before, log.repetition_before) == (due, 2.5, 1.0, 1)
+    assert (log.interval_days_after, log.next_review_at) == (3.0, datetime(2026, 1, 5, 12, 0, tzinfo=UTC))
     assert session.committed == 1
+
+
+def test_update_card_srs_sync_missing_card_logs_nothing() -> None:
+    session = FakeSession(scalar_results=[None])
+    db = CardsDb(session)
+
+    db._update_card_srs_sync(1, 2, 2.7, 3.0, 2, WHEN, 3, WHEN)
+
+    assert session.added == []
+    assert session.committed == 0
 
 
 def test_count_due_cards_by_user_sync(monkeypatch: pytest.MonkeyPatch) -> None:

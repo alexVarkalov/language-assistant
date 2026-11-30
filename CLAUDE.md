@@ -140,6 +140,9 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   native word so the user produces the foreign one. A card whose languages don't include `native_lang`
   (or a `Settings` without one — `NATIVE_LANG` has no default) falls back to the old random pick. Note `card.source_lang` is whichever
   language the *user typed*, not `SOURCE_LANG`, so never treat "source" as "foreign".
+- **Every grade is logged**: `CardStore._update_card_srs_sync` writes a `review_logs` row (the card as it was
+  shown + the grade + the new schedule) in the same transaction as the card update. Nothing reads it yet; it
+  is the review history a future FSRS scheduler needs to fit its weights. Any new grading path must keep it.
 - **Cards are stored native-language-first**: both save paths (`TranslationService.save_pending_as_card`,
   `WordbankService.add_topic_words`) run `canonical_sides()` from `services/orientation.py` before hitting
   the repository, so the unique key `(user_id, source_lang, target_lang, source_text)` collapses a word

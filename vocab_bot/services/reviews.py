@@ -121,7 +121,8 @@ class ReviewService:
         if card is None:
             return None
         before = SrsState(card.ease_factor, card.interval_days, card.repetition)
-        when, after = next_review_datetime(before, quality, _now(), self._short_interval_minutes)
+        now = _now()
+        when, after = next_review_datetime(before, quality, now, self._short_interval_minutes)
         await self._card_repo.update_srs(
             card_id=card.id,
             user_id=card.user_id,
@@ -129,6 +130,8 @@ class ReviewService:
             interval_days=after.interval_days,
             repetition=after.repetition,
             next_review_at=when,
+            quality=quality,
+            reviewed_at=now,
         )
         return GradeResult(
             next_review_at=when,

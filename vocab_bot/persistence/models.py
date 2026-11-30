@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from vocab_bot.persistence.types import DEFAULT_REMINDERS_PER_DAY
@@ -69,3 +69,36 @@ class CardRecord(Base):
     # Set when the user says they already know the word ("I know it" in the Mini App): the card is kept,
     # so saving the word again cannot bring it back, but it never comes up for review. NULL = learning.
     known_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReviewLogRecord(Base):
+    """
+    One row per graded review, written in the same transaction as the card's new schedule.
+
+    Nothing reads it yet: it is the review history a future FSRS scheduler needs to fit its weights to
+    real recall. It records the card as it was when shown — how
+    overdue it was, its schedule — and what the grade turned that into, so the history is replayable
+    under any scheduler. Rows are append-only; there is no foreign key (cards are never deleted).
+    """
+
+    __tablename__ = "review_logs"
+    __table_args__ = (
+        Index("idx_review_logs_user_time", "user_id", "reviewed_at"),
+        Index("idx_review_logs_card", "card_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    card_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Telegram ids outgrew 32 bits years ago, so this one is BIGINT from the start.
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # The grade as the app sent it: 0 Again, 3 Good, 5 Easy (SM-2 scale).
+    quality: Mapped[int] = mapped_column(Integer, nullable=False)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # The card before the review: when it was due, and its SM-2 state.
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ease_factor_before: Mapped[float] = mapped_column(Float, nullable=False)
+    interval_days_before: Mapped[float] = mapped_column(Float, nullable=False)
+    repetition_before: Mapped[int] = mapped_column(Integer, nullable=False)
+    # What the review scheduled.
+    interval_days_after: Mapped[float] = mapped_column(Float, nullable=False)
+    next_review_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

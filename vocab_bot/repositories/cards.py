@@ -84,7 +84,10 @@ class CardRepository:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        quality: int,
+        reviewed_at: datetime,
     ) -> None:
+        """Apply a graded review; the store logs it to review_logs in the same transaction."""
         await self._db.update_card_srs(
             card_id=card_id,
             user_id=user_id,
@@ -92,4 +95,6 @@ class CardRepository:
             interval_days=interval_days,
             repetition=repetition,
             next_review_at=next_review_at,
+            quality=quality,
+            reviewed_at=reviewed_at,
         )

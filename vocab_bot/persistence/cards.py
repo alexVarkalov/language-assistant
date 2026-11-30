@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from vocab_bot.persistence.models import CardRecord
+from vocab_bot.persistence.models import CardRecord, ReviewLogRecord
 from vocab_bot.persistence.types import Card
 from vocab_bot.persistence.utils import to_card, utc_now
 from vocab_bot.translations import merge_translations
@@ -201,6 +201,8 @@ class CardStore:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        quality: int,
+        reviewed_at: datetime,
     ) -> None:
         await asyncio.to_thread(
             self._update_card_srs_sync,
@@ -210,6 +212,8 @@ class CardStore:
             interval_days,
             repetition,
             next_review_at,
+            quality,
+            reviewed_at,
         )
 
     def _update_card_srs_sync(
@@ -220,14 +224,33 @@ class CardStore:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        quality: int,
+        reviewed_at: datetime,
     ) -> None:
+        """Store a graded review: the card's new schedule and its review_logs row, in one transaction."""
+        next_review_at = next_review_at.astimezone(UTC).replace(microsecond=0)
         with self._session_factory() as session:
             record = session.scalar(select(CardRecord).where(CardRecord.id == card_id, CardRecord.user_id == user_id))
-            if record is not None:
-                record.ease_factor = ease_factor
-                record.interval_days = interval_days
-                record.repetition = repetition
-                record.next_review_at = next_review_at.astimezone(UTC).replace(microsecond=0)
+            if record is None:
+                return
+            session.add(
+                ReviewLogRecord(
+                    card_id=card_id,
+                    user_id=user_id,
+                    quality=quality,
+                    reviewed_at=reviewed_at.astimezone(UTC).replace(microsecond=0),
+                    due_at=record.next_review_at,
+                    ease_factor_before=record.ease_factor,
+                    interval_days_before=record.interval_days,
+                    repetition_before=record.repetition,
+                    interval_days_after=interval_days,
+                    next_review_at=next_review_at,
+                )
+            )
+            record.ease_factor = ease_factor
+            record.interval_days = interval_days
+            record.repetition = repetition
+            record.next_review_at = next_review_at
             session.commit()
 
     async def set_card_known(self, card_id: int, user_id: int, known_at: datetime | None) -> bool:

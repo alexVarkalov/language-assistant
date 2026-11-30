@@ -99,3 +99,33 @@ async def test_card_repository_set_known_forwards() -> None:
     assert await repo.set_known(card_id=5, user_id=7, known_at=when) is True
 
     db.set_card_known.assert_awaited_once_with(5, 7, when)
+
+
+@pytest.mark.asyncio
+async def test_card_repository_update_srs_forwards_the_review() -> None:
+    db = AsyncMock()
+    repo = CardRepository(db)
+    when = datetime(2026, 1, 5, tzinfo=UTC)
+    reviewed = datetime(2026, 1, 1, tzinfo=UTC)
+
+    await repo.update_srs(
+        card_id=5,
+        user_id=7,
+        ease_factor=2.6,
+        interval_days=4.0,
+        repetition=3,
+        next_review_at=when,
+        quality=3,
+        reviewed_at=reviewed,
+    )
+
+    db.update_card_srs.assert_awaited_once_with(
+        card_id=5,
+        user_id=7,
+        ease_factor=2.6,
+        interval_days=4.0,
+        repetition=3,
+        next_review_at=when,
+        quality=3,
+        reviewed_at=reviewed,
+    )
