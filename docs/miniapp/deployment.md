@@ -493,6 +493,7 @@ check() {   # name  api-port  checkout
 
 check language-assistant       8080 /home/app/language-assistant
 check language-assistant-ru-en 8081 /home/app/language-assistant-ru-en
+check language-assistant-ru-de 8082 /home/app/language-assistant-ru-de
 
 if [ -n "$report" ]; then
     printf '%s' "$report"
@@ -533,7 +534,8 @@ Then one drop-in per unit, which leaves the unit files in section 4 untouched:
 
 ```bash
 for u in language-assistant-bot language-assistant-api \
-         language-assistant-ru-en-bot language-assistant-ru-en-api; do
+         language-assistant-ru-en-bot language-assistant-ru-en-api \
+         language-assistant-ru-de-bot language-assistant-ru-de-api; do
     sudo mkdir -p "/etc/systemd/system/$u.service.d"
     printf '[Unit]\nOnFailure=alert@%%n.service\n' | sudo tee "/etc/systemd/system/$u.service.d/onfailure.conf"
 done
@@ -567,7 +569,9 @@ Steps are sections 2–6 again with those names: `CREATE DATABASE ... OWNER lang
 that proxies `/api/` to the second port and reuses `snippets/vocab-headers.conf` and the shared `limit_req`
 zone, `certbot --nginx -d <second hostname>`, and the same `webapp/dist` rsynced to the second root (the
 frontend has no baked-in configuration; it talks to `/api/` on its own origin). Add the second database to
-the loop in `backup-db.sh`. Budget ≈ 150 MB RAM per extra bot + API pair; a 1 GB Droplet with swap holds two.
+the loop in `backup-db.sh`. Budget ≈ 150 MB RAM per extra bot + API pair; a 1 GB Droplet with swap holds three
+(RU↔DE runs as a third instance on `8082`, `ru-de.<ip-dashed>.sslip.io`, same naming pattern), but only
+~400 MB stays available, so a fourth pair means resizing to 2 GB first.
 
 Updating (section 8) is per checkout: `git pull` + `uv sync` + restart + `scripts/check_deployment.sh`
 in each directory.

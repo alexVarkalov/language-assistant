@@ -152,21 +152,21 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
 
 ### Production and operations
 
-- **Where it runs**: one DigitalOcean Droplet (Ubuntu 24.04, 1 GB) hosting **two** deployments side by side —
-  RU↔PL (with the wordbank) and RU↔EN — each with its own checkout, `.env`, database, `bot`+`api` service pair,
+- **Where it runs**: one DigitalOcean Droplet (Ubuntu 24.04, 1 GB) hosting **three** deployments side by side —
+  RU↔PL (with the wordbank), RU↔EN and RU↔DE (API ports 8080/8081/8082) — each with its own checkout, `.env`, database, `bot`+`api` service pair,
   API port and HTTPS hostname. Layout and naming: `docs/miniapp/deployment.md`, sections 0–10 plus "Second
   language pair on the same host". The Raspberry Pi mentioned in older docs is retired (both bots stopped there).
 - **Secrets and host specifics are deliberately not in this public repo** (IP, hostnames, tokens, DB password,
   wordbank JSON). The operator's machine has an SSH alias for the droplet and the deployment details in Claude's
   session memory; ask the owner if you don't have them.
-- **Update flow** (per checkout, both must be updated): `git pull` → `uv sync --frozen --extra api` → restart
+- **Update flow** (per checkout, all three must be updated): `git pull` → `uv sync --frozen --extra api` → restart
   the checkout's two services → `bash scripts/check_deployment.sh <prefix> <port>`. Additive DB migrations run
   on service start. The check is not optional: it is the only step that looks at the *bot* unit, and its
   journal window starts before the unit did, so a crash while the previous process was shutting down (the
   `scheduler.configure()` bug below, unnoticed for 15 days) shows up instead of being hidden by the restart. The frontend is built locally
   (`webapp/`: `npm ci && npm run build`) and rsynced to the site root — the VPS has no Node.
 - **Monitoring**: a daily cron (`/home/app/bin/monitor-deployments.sh`, 06:30 UTC) runs
-  `scripts/check_deployment.sh` for both deployments and messages `ADMIN_USER_IDS` over the bot when a check
+  `scripts/check_deployment.sh` for every deployment and messages `ADMIN_USER_IDS` over the bot when a check
   fails; an `OnFailure=alert@%n.service` drop-in on each unit reports a crash immediately. Both are set up in
   `docs/miniapp/deployment.md` § 11. Neither is in this repo: they hold the host's layout and read the token
   from `.env`.
