@@ -193,3 +193,33 @@ def test_count_due_cards_by_user_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("vocab_bot.persistence.cards.utc_now", lambda: datetime(2026, 1, 1, tzinfo=UTC))
 
     assert db._count_due_cards_by_user_sync() == {7: 3, 8: 1}
+
+
+def test_set_card_known_sync_marks_the_card_known() -> None:
+    record = SimpleNamespace(known_at=None)
+    session = FakeSession(scalar_results=[record])
+    db = CardsDb(session)
+
+    assert db._set_card_known_sync(1, 2, datetime(2026, 1, 2, 12, 0, 0, 500, tzinfo=UTC)) is True
+
+    assert record.known_at == datetime(2026, 1, 2, 12, 0, tzinfo=UTC)
+    assert session.committed == 1
+
+
+def test_set_card_known_sync_none_puts_the_card_back_into_learning() -> None:
+    record = SimpleNamespace(known_at=WHEN)
+    session = FakeSession(scalar_results=[record])
+    db = CardsDb(session)
+
+    assert db._set_card_known_sync(1, 2, None) is True
+
+    assert record.known_at is None
+    assert session.committed == 1
+
+
+def test_set_card_known_sync_missing_card() -> None:
+    session = FakeSession(scalar_results=[None])
+    db = CardsDb(session)
+
+    assert db._set_card_known_sync(1, 2, WHEN) is False
+    assert session.committed == 0

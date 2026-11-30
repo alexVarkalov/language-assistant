@@ -105,6 +105,20 @@ Idempotency: not guaranteed — grading twice applies SM-2 twice. The client dis
 request is in flight and never re-sends on success; since the app is the only review UI there is no second
 grader to race against.
 
+### `POST /api/reviews/{card_id}/known` / `DELETE /api/reviews/{card_id}/known`
+
+"I know it": `POST` takes a card the user already knows (typically a wordbank word) out of reviews for good,
+by setting `cards.known_at`; `DELETE` is the app's short-lived Undo and clears it again. No body.
+
+```json
+{ "card_id": 42, "known": true }
+```
+
+The card row is kept, so saving the same word again (chat or wordbank) cannot resurrect it — `upsert_card`
+never touches an existing row's state. Its SRS fields are not modified, so after `DELETE` it is due exactly as
+before. Known cards are excluded from the queue, `total_due`, `/api/me`'s `due_count` and the reminder poll.
+Both calls are idempotent; `404 card_not_found` for a card that is not the user's.
+
 ## Versioning
 
 None for now; paths are `/api/...` without a version segment. If a breaking change is ever needed, add

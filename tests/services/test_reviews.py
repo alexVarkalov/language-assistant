@@ -221,3 +221,37 @@ async def test_list_due_cards_uses_the_stage_direction() -> None:
 
     assert (new_card.prompt_lang, new_card.answer_lang) == ("PL", "RU")
     assert (known_card.prompt_lang, known_card.answer_lang) == ("RU", "PL")
+
+
+@pytest.mark.asyncio
+async def test_mark_known_stamps_the_card_with_now() -> None:
+    repo = AsyncMock()
+    repo.set_known.return_value = True
+    service = ReviewService(repo)
+    before = datetime.now(tz=UTC)
+
+    assert await service.mark_known(card_id=10, user_id=123) is True
+
+    kwargs = repo.set_known.await_args.kwargs
+    assert (kwargs["card_id"], kwargs["user_id"]) == (10, 123)
+    assert kwargs["known_at"] >= before
+    repo.update_srs.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_unmark_known_clears_the_stamp() -> None:
+    repo = AsyncMock()
+    repo.set_known.return_value = True
+    service = ReviewService(repo)
+
+    assert await service.unmark_known(card_id=10, user_id=123) is True
+
+    repo.set_known.assert_awaited_once_with(card_id=10, user_id=123, known_at=None)
+
+
+@pytest.mark.asyncio
+async def test_mark_known_reports_a_missing_card() -> None:
+    repo = AsyncMock()
+    repo.set_known.return_value = False
+
+    assert await ReviewService(repo).mark_known(card_id=10, user_id=123) is False

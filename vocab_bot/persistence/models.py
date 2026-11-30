@@ -64,7 +64,8 @@ class CardRecord(Base):
     next_review_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     # Legacy: set while a chat-based review was pending. Reviews now happen only in the Mini App; the column
     # stays (no destructive migrations) but is always False and no longer exposed on `Card`.
-    # Legacy: set while a chat-based review was pending. Reviews now happen only in the Mini App; the column
-    # stays (no destructive migrations) but is always False and no longer exposed on `Card`.
     awaiting_grade: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Set when the user says they already know the word ("I know it" in the Mini App): the card is kept,
+    # so saving the word again cannot bring it back, but it never comes up for review. NULL = learning.
+    known_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

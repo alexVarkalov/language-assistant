@@ -140,3 +140,40 @@ async def test_grade_requires_auth(app: FastAPI) -> None:
         response = await client.post("/api/reviews/42/grade", json={"quality": 3})
 
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "service_method", "known"), [("POST", "mark_known", True), ("DELETE", "unmark_known", False)]
+)
+async def test_known_sets_and_clears(authed_app: FastAPI, method: str, service_method: str, known: bool) -> None:
+    service = getattr(authed_app.state.review_service, service_method)
+    service.return_value = True
+
+    async with _client(authed_app) as client:
+        response = await client.request(method, "/api/reviews/42/known", headers=auth_header())
+
+    assert response.status_code == 200
+    assert response.json() == {"card_id": 42, "known": known}
+    service.assert_awaited_once_with(card_id=42, user_id=123)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("method", "service_method"), [("POST", "mark_known"), ("DELETE", "unmark_known")])
+async def test_known_unknown_card_is_404(authed_app: FastAPI, method: str, service_method: str) -> None:
+    getattr(authed_app.state.review_service, service_method).return_value = False
+
+    async with _client(authed_app) as client:
+        response = await client.request(method, "/api/reviews/999/known", headers=auth_header())
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "card_not_found"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+async def test_known_requires_auth(app: FastAPI, method: str) -> None:
+    async with _client(app) as client:
+        response = await client.request(method, "/api/reviews/42/known")
+
+    assert response.status_code == 401

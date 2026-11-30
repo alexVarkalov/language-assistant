@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query
 
 from vocab_bot.webapi.deps import ApiError, CurrentUser, ReviewServiceDep
-from vocab_bot.webapi.schemas import GradeRequest, GradeResponse, QueueCard, QueueResponse
+from vocab_bot.webapi.schemas import GradeRequest, GradeResponse, KnownResponse, QueueCard, QueueResponse
 
 router = APIRouter()
 
@@ -33,3 +33,25 @@ async def grade_card(
     if result is None:
         raise ApiError(404, "card_not_found", "card not found")
     return GradeResponse.from_result(card_id, result)
+
+
+@router.post("/reviews/{card_id}/known", response_model=KnownResponse)
+async def mark_card_known(
+    card_id: Annotated[int, Path(ge=1)],
+    user: CurrentUser,
+    review_service: ReviewServiceDep,
+) -> KnownResponse:
+    if not await review_service.mark_known(card_id=card_id, user_id=user.telegram_id):
+        raise ApiError(404, "card_not_found", "card not found")
+    return KnownResponse(card_id=card_id, known=True)
+
+
+@router.delete("/reviews/{card_id}/known", response_model=KnownResponse)
+async def unmark_card_known(
+    card_id: Annotated[int, Path(ge=1)],
+    user: CurrentUser,
+    review_service: ReviewServiceDep,
+) -> KnownResponse:
+    if not await review_service.unmark_known(card_id=card_id, user_id=user.telegram_id):
+        raise ApiError(404, "card_not_found", "card not found")
+    return KnownResponse(card_id=card_id, known=False)

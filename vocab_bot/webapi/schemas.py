@@ -70,6 +70,11 @@ class GradeRequest(BaseModel):
     quality: Literal[0, 3, 5]
 
 
+class KnownResponse(BaseModel):
+    card_id: int
+    known: bool
+
+
 class GradeResponse(BaseModel):
     card_id: int
     next_review_at: datetime

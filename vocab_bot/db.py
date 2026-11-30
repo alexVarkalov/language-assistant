@@ -40,6 +40,7 @@ class Database(UserStore, PendingStore, CardStore):
                     f"DEFAULT {DEFAULT_REMINDERS_PER_DAY}"
                 )
             )
+            conn.execute(text("ALTER TABLE cards ADD COLUMN IF NOT EXISTS known_at TIMESTAMP WITH TIME ZONE"))
 
 
 @asynccontextmanager

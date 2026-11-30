@@ -42,6 +42,19 @@ describe("createApi", () => {
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
   });
 
+  it("marks and unmarks a card as known", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { card_id: 7, known: true }));
+    const api = createApi("x", fetchImpl);
+
+    await api.markKnown(7);
+    await api.unmarkKnown(7);
+
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
+      ["/api/reviews/7/known", "POST"],
+      ["/api/reviews/7/known", "DELETE"],
+    ]);
+  });
+
   it("maps the error envelope to ApiError", async () => {
     const fetchImpl = vi
       .fn<FetchLike>()

@@ -87,3 +87,15 @@ async def test_card_repository_count_due_by_user_forwards() -> None:
     db.count_due_cards_by_user.return_value = {1: 2}
 
     assert await CardRepository(db).count_due_by_user() == {1: 2}
+
+
+@pytest.mark.asyncio
+async def test_card_repository_set_known_forwards() -> None:
+    db = AsyncMock()
+    db.set_card_known.return_value = True
+    repo = CardRepository(db)
+    when = datetime(2026, 1, 1, tzinfo=UTC)
+
+    assert await repo.set_known(card_id=5, user_id=7, known_at=when) is True
+
+    db.set_card_known.assert_awaited_once_with(5, 7, when)

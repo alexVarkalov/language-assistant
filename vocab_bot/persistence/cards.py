@@ -167,7 +167,11 @@ class CardStore:
         with self._session_factory() as session:
             rows = session.scalars(
                 select(CardRecord)
-                .where(CardRecord.user_id == user_id, CardRecord.next_review_at <= utc_now())
+                .where(
+                    CardRecord.user_id == user_id,
+                    CardRecord.next_review_at <= utc_now(),
+                    CardRecord.known_at.is_(None),
+                )
                 .order_by(CardRecord.next_review_at.asc())
                 .limit(limit)
             ).all()
@@ -181,7 +185,11 @@ class CardStore:
             count = session.scalar(
                 select(func.count())
                 .select_from(CardRecord)
-                .where(CardRecord.user_id == user_id, CardRecord.next_review_at <= utc_now())
+                .where(
+                    CardRecord.user_id == user_id,
+                    CardRecord.next_review_at <= utc_now(),
+                    CardRecord.known_at.is_(None),
+                )
             )
             return int(count or 0)
 
@@ -222,6 +230,19 @@ class CardStore:
                 record.next_review_at = next_review_at.astimezone(UTC).replace(microsecond=0)
             session.commit()
 
+    async def set_card_known(self, card_id: int, user_id: int, known_at: datetime | None) -> bool:
+        return await asyncio.to_thread(self._set_card_known_sync, card_id, user_id, known_at)
+
+    def _set_card_known_sync(self, card_id: int, user_id: int, known_at: datetime | None) -> bool:
+        """Mark a card as known (`known_at` set) or back to learning (None). False if the card is not the user's."""
+        with self._session_factory() as session:
+            record = session.scalar(select(CardRecord).where(CardRecord.id == card_id, CardRecord.user_id == user_id))
+            if record is None:
+                return False
+            record.known_at = known_at.astimezone(UTC).replace(microsecond=0) if known_at is not None else None
+            session.commit()
+            return True
+
     async def count_due_cards_by_user(self) -> dict[int, int]:
         return await asyncio.to_thread(self._count_due_cards_by_user_sync)
 
@@ -229,7 +250,7 @@ class CardStore:
         with self._session_factory() as session:
             rows = session.execute(
                 select(CardRecord.user_id, func.count())
-                .where(CardRecord.next_review_at <= utc_now())
+                .where(CardRecord.next_review_at <= utc_now(), CardRecord.known_at.is_(None))
                 .group_by(CardRecord.user_id)
             ).all()
             return {int(user_id): int(count) for user_id, count in rows}

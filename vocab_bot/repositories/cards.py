@@ -72,6 +72,9 @@ class CardRepository:
     async def count_due_by_user(self) -> dict[int, int]:
         return await self._db.count_due_cards_by_user()
 
+    async def set_known(self, *, card_id: int, user_id: int, known_at: datetime | None) -> bool:
+        return await self._db.set_card_known(card_id, user_id, known_at)
+
     async def update_srs(
         self,
         *,

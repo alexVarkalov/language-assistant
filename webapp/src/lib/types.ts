@@ -41,6 +41,11 @@ export interface GradeResponse {
   repetition: number;
 }
 
+export interface KnownResponse {
+  card_id: number;
+  known: boolean;
+}
+
 export interface ErrorBody {
   error: string;
   message: string;

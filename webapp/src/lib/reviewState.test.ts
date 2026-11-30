@@ -74,4 +74,48 @@ describe("reviewState", () => {
     const state = rs.load([card(1)], 1);
     expect(rs.startGrading(state)).toBe(state);
   });
+
+  it("marking known works from either side and counts as done", () => {
+    const fromPrompt = rs.startMarkingKnown(rs.load([card(1), card(2)], 2));
+    expect(fromPrompt.phase).toBe("grading");
+    const marked = rs.knownSucceeded(fromPrompt);
+    expect(rs.current(marked)?.id).toBe(2);
+    expect(marked.graded).toBe(1);
+    expect(marked.undoable?.id).toBe(1);
+
+    const fromAnswer = rs.startMarkingKnown(rs.reveal(rs.load([card(1)], 1)));
+    expect(fromAnswer.phase).toBe("grading");
+  });
+
+  it("undo brings the known card back on its front side", () => {
+    const marked = rs.knownSucceeded(rs.startMarkingKnown(rs.reveal(rs.load([card(1), card(2)], 2))));
+    const undone = rs.undoKnown(marked);
+    expect(rs.current(undone)?.id).toBe(1);
+    expect(undone.phase).toBe("prompt");
+    expect(undone.graded).toBe(0);
+    expect(undone.undoable).toBeNull();
+    expect(rs.undoKnown(undone)).toBe(undone);
+  });
+
+  it("is not finished while the last card can still be undone", () => {
+    const marked = rs.knownSucceeded(rs.startMarkingKnown(rs.load([card(1)], 1)));
+    expect(marked.phase).toBe("done");
+    expect(rs.finished(marked)).toBe(false);
+    expect(rs.current(rs.undoKnown(marked))?.id).toBe(1);
+    expect(rs.finished(rs.clearUndo(marked))).toBe(true);
+  });
+
+  it("grading the next card ends the undo offer", () => {
+    const marked = rs.knownSucceeded(rs.startMarkingKnown(rs.load([card(1), card(2)], 2)));
+    const grading = rs.startGrading(rs.reveal(marked));
+    expect(grading.undoable).toBeNull();
+  });
+
+  it("a failed mark returns to the side the user was on", () => {
+    const state = rs.load([card(1)], 1);
+    const failed = rs.knownFailed(rs.startMarkingKnown(state), "prompt", "boom");
+    expect(failed.phase).toBe("prompt");
+    expect(failed.error).toBe("boom");
+    expect(rs.startMarkingKnown(rs.load([], 0)).phase).toBe("done");
+  });
 });

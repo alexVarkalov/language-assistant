@@ -137,6 +137,14 @@ class ReviewService:
             repetition=after.repetition,
         )
 
+    async def mark_known(self, *, card_id: int, user_id: int) -> bool:
+        """Take a card the user already knows out of reviews for good. False if there is no such card."""
+        return await self._card_repo.set_known(card_id=card_id, user_id=user_id, known_at=_now())
+
+    async def unmark_known(self, *, card_id: int, user_id: int) -> bool:
+        """Undo `mark_known`: the card's schedule was never touched, so it is due again as it was."""
+        return await self._card_repo.set_known(card_id=card_id, user_id=user_id, known_at=None)
+
     async def list_due_cards_for_user(
         self,
         *,

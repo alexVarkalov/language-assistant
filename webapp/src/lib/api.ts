@@ -1,4 +1,4 @@
-import type { ErrorBody, GradeResponse, Me, Quality, QueueResponse } from "./types";
+import type { ErrorBody, GradeResponse, KnownResponse, Me, Quality, QueueResponse } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -17,6 +17,8 @@ export interface Api {
   me(): Promise<Me>;
   queue(limit?: number, first?: number | null): Promise<QueueResponse>;
   grade(cardId: number, quality: Quality): Promise<GradeResponse>;
+  markKnown(cardId: number): Promise<KnownResponse>;
+  unmarkKnown(cardId: number): Promise<KnownResponse>;
 }
 
 async function request<T>(fetchImpl: FetchLike, initData: string, path: string, init: RequestInit = {}): Promise<T> {
@@ -31,6 +33,7 @@ async function request<T>(fetchImpl: FetchLike, initData: string, path: string, 
   } catch {
     // One retry for transient network failures (e.g. webview waking up); grades are
     // never retried after a response was received, so a double POST cannot happen here.
+    // (Marking a card known is idempotent anyway.)
     response = await fetchImpl(path, options);
   }
 
@@ -59,5 +62,9 @@ export function createApi(initData: string, fetchImpl: FetchLike = (i, o) => fet
         method: "POST",
         body: JSON.stringify({ quality }),
       }),
+    markKnown: (cardId) =>
+      request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "POST" }),
+    unmarkKnown: (cardId) =>
+      request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "DELETE" }),
   };
 }
