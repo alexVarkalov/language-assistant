@@ -4,7 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from vocab_bot.persistence import DEFAULT_REMINDERS_PER_DAY, BotUser, Card, PendingTranslation
@@ -17,6 +17,10 @@ __all__ = ["BotUser", "Card", "Database", "PendingTranslation", "database_lifecy
 
 # Arbitrary, fixed id for the advisory lock that serialises schema setup across processes.
 SCHEMA_LOCK_KEY = 0x766F6361  # "voca"
+
+# Columns holding a Telegram user id. They were created as 32-bit INTEGER, which cannot store the ids of
+# accounts registered in the last few years (> 2**31 - 1), so such users could not even be recorded.
+TELEGRAM_ID_COLUMNS = (("users", "telegram_id"), ("cards", "user_id"), ("pending", "user_id"))
 
 
 class Database(UserStore, PendingStore, CardStore):
@@ -49,6 +53,23 @@ class Database(UserStore, PendingStore, CardStore):
                 )
             )
             conn.execute(text("ALTER TABLE cards ADD COLUMN IF NOT EXISTS known_at TIMESTAMP WITH TIME ZONE"))
+            _widen_telegram_id_columns(conn)
+
+
+def _widen_telegram_id_columns(conn: Connection) -> None:
+    """INTEGER -> BIGINT, only for columns still narrow: once done, a restart neither rewrites nor locks."""
+    narrow = {
+        (table, column)
+        for table, column in conn.execute(
+            text(
+                "SELECT table_name, column_name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND data_type = 'integer'"
+            )
+        ).all()
+    }
+    for table, column in TELEGRAM_ID_COLUMNS:
+        if (table, column) in narrow:
+            conn.execute(text(f"ALTER TABLE {table} ALTER COLUMN {column} TYPE BIGINT"))
 
 
 @asynccontextmanager

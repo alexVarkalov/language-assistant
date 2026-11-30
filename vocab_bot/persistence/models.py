@@ -15,7 +15,8 @@ class Base(DeclarativeBase):
 class UserRecord(Base):
     __tablename__ = "users"
 
-    telegram_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Telegram user ids are 64-bit (accounts from the last few years are past 2**31), hence BIGINT.
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     username: Mapped[str | None] = mapped_column(String, nullable=True)
     first_name: Mapped[str | None] = mapped_column(String, nullable=True)
     last_name: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -36,7 +37,7 @@ class PendingRecord(Base):
     __tablename__ = "pending"
 
     id: Mapped[str] = mapped_column(String, primary_key=True)
-    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     source_lang: Mapped[str] = mapped_column(String, nullable=False)
     target_lang: Mapped[str] = mapped_column(String, nullable=False)
     source_text: Mapped[str] = mapped_column(String, nullable=False)
@@ -53,7 +54,7 @@ class CardRecord(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     source_lang: Mapped[str] = mapped_column(String, nullable=False)
     target_lang: Mapped[str] = mapped_column(String, nullable=False)
     source_text: Mapped[str] = mapped_column(String, nullable=False)
@@ -89,7 +90,6 @@ class ReviewLogRecord(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     card_id: Mapped[int] = mapped_column(Integer, nullable=False)
-    # Telegram ids outgrew 32 bits years ago, so this one is BIGINT from the start.
     user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # The grade as the app sent it: 0 Again, 3 Good, 5 Easy (SM-2 scale).
     quality: Mapped[int] = mapped_column(Integer, nullable=False)
