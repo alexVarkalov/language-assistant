@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import FastAPI
@@ -10,6 +11,7 @@ from tests.helpers import make_user
 from tests.webapi.conftest import auth_header
 from vocab_bot.persistence import Card
 from vocab_bot.services import GradeResult, build_due_card
+from vocab_bot.services.speech import SpeechAudio, SpeechUnavailableError
 
 WHEN = datetime(2026, 9, 13, 8, 0, tzinfo=UTC)
 
@@ -68,6 +70,7 @@ async def test_queue_returns_resolved_cards(authed_app: FastAPI) -> None:
                     "3": "2026-09-17T08:00:00Z",
                     "5": "2026-09-22T08:00:00Z",
                 },
+                "speak": None,
             }
         ],
         "total_due": 12,
@@ -196,5 +199,73 @@ async def test_known_unknown_card_is_404(authed_app: FastAPI, method: str, servi
 async def test_known_requires_auth(app: FastAPI, method: str) -> None:
     async with _client(app) as client:
         response = await client.request(method, "/api/reviews/42/known")
+
+    assert response.status_code == 401
+
+
+# --- pronunciation ---------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_queue_marks_the_face_to_speak(authed_app: FastAPI) -> None:
+    authed_app.state.review_service.list_due_cards_for_user.return_value = [build_due_card(_card(), "target")]
+    authed_app.state.review_service.count_due_for_user.return_value = 1
+    speech = MagicMock()
+    speech.speak_face.return_value = "prompt"
+    authed_app.state.speech_service = speech
+
+    async with _client(authed_app) as client:
+        response = await client.get("/api/reviews/queue", headers=auth_header())
+
+    assert response.json()["cards"][0]["speak"] == "prompt"
+
+
+@pytest.mark.asyncio
+async def test_audio_returns_the_clip(authed_app: FastAPI) -> None:
+    speech = AsyncMock()
+    speech.audio_for_card.return_value = SpeechAudio(b"ID3-mp3", "audio/mpeg")
+    authed_app.state.speech_service = speech
+
+    async with _client(authed_app) as client:
+        response = await client.get("/api/reviews/42/audio", headers=auth_header())
+
+    assert response.status_code == 200
+    assert response.content == b"ID3-mp3"
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert "max-age" in response.headers["cache-control"]
+    speech.audio_for_card.assert_awaited_once_with(card_id=42, user_id=123)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("setup", "status", "error"),
+    [
+        ("disabled", 404, "speech_disabled"),
+        ("missing", 404, "card_not_found"),
+        ("down", 503, "speech_unavailable"),
+    ],
+)
+async def test_audio_errors(authed_app: FastAPI, setup: str, status: int, error: str) -> None:
+    if setup == "disabled":
+        authed_app.state.speech_service = None
+    else:
+        speech = AsyncMock()
+        if setup == "missing":
+            speech.audio_for_card.return_value = None
+        else:
+            speech.audio_for_card.side_effect = SpeechUnavailableError("offline")
+        authed_app.state.speech_service = speech
+
+    async with _client(authed_app) as client:
+        response = await client.get("/api/reviews/42/audio", headers=auth_header())
+
+    assert response.status_code == status
+    assert response.json()["error"] == error
+
+
+@pytest.mark.asyncio
+async def test_audio_requires_auth(app: FastAPI) -> None:
+    async with _client(app) as client:
+        response = await client.get("/api/reviews/42/audio")
 
     assert response.status_code == 401

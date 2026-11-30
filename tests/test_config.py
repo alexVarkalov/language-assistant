@@ -138,7 +138,15 @@ def test_settings_from_env_rejects_native_lang_outside_the_pair(monkeypatch: pyt
 def _minimal_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BOT_TOKEN", "token")
     monkeypatch.setenv("DEEPL_API_KEY", "deepl-key")
-    for name in ("SCHEDULER", "DESIRED_RETENTION", "MAX_INTERVAL_DAYS", "FSRS_PARAMETERS"):
+    for name in (
+        "SCHEDULER",
+        "DESIRED_RETENTION",
+        "MAX_INTERVAL_DAYS",
+        "FSRS_PARAMETERS",
+        "TTS_PROVIDER",
+        "TTS_VOICES",
+        "TTS_CACHE_DIR",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -179,4 +187,34 @@ def test_scheduler_settings_reject_typos(monkeypatch: pytest.MonkeyPatch, name: 
     monkeypatch.setenv(name, value)
 
     with pytest.raises(ValueError, match=message):
+        Settings.from_env()
+
+
+def test_tts_defaults_to_edge(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+
+    settings = Settings.from_env()
+
+    assert (settings.tts_provider, settings.tts_voices, settings.tts_cache_dir) == ("edge", (), "data/tts")
+
+
+def test_tts_reads_provider_voices_and_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.setenv("TTS_PROVIDER", "None")
+    monkeypatch.setenv("TTS_VOICES", "de:de-DE-ChristophNeural, PL : pl-PL-MarekNeural")
+    monkeypatch.setenv("TTS_CACHE_DIR", "/var/cache/tts")
+
+    settings = Settings.from_env()
+
+    assert settings.tts_provider == "none"
+    assert settings.tts_voices == (("DE", "de-DE-ChristophNeural"), ("PL", "pl-PL-MarekNeural"))
+    assert settings.tts_cache_dir == "/var/cache/tts"
+
+
+@pytest.mark.parametrize(("name", "value"), [("TTS_PROVIDER", "piper"), ("TTS_VOICES", "de-DE-ChristophNeural")])
+def test_tts_settings_reject_typos(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match=name):
         Settings.from_env()

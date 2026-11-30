@@ -64,6 +64,18 @@ describe("createApi", () => {
     ]);
   });
 
+  it("fetches audio with the auth header", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(new Response(new Blob(["mp3"]), { status: 200 }));
+    const api = createApi("x", fetchImpl);
+
+    const blob = await api.audio(7);
+
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/reviews/7/audio");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("tma x");
+    expect(await blob.text()).toBe("mp3");
+  });
+
   it("maps the error envelope to ApiError", async () => {
     const fetchImpl = vi
       .fn<FetchLike>()

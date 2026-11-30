@@ -53,6 +53,11 @@ class Settings:
     desired_retention: float = 0.9
     max_interval_days: int = 365
     fsrs_parameters: tuple[float, ...] | None = None
+    # Pronunciation in the Mini App (vocab_bot/speech.py): "edge" or "none"; per-language voice overrides
+    # (("DE", "de-DE-ChristophNeural"), ...); where synthesised clips are cached.
+    tts_provider: str = "edge"
+    tts_voices: tuple[tuple[str, str], ...] = ()
+    tts_cache_dir: str = "data/tts"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -126,6 +131,13 @@ class Settings:
         max_interval_days = _int_env("MAX_INTERVAL_DAYS", default=365, minimum=1)
         fsrs_parameters = _parameters_env()
 
+        tts_provider = os.environ.get("TTS_PROVIDER", "").strip().lower() or "edge"
+        if tts_provider not in TTS_PROVIDERS:
+            msg = f"TTS_PROVIDER must be one of {', '.join(TTS_PROVIDERS)}, got {tts_provider!r}"
+            raise ValueError(msg)
+        tts_voices = _voices_env()
+        tts_cache_dir = os.environ.get("TTS_CACHE_DIR", "").strip() or "data/tts"
+
         return cls(
             bot_token=token,
             deepl_api_key=deepl,
@@ -147,10 +159,14 @@ class Settings:
             desired_retention=desired_retention,
             max_interval_days=max_interval_days,
             fsrs_parameters=fsrs_parameters,
+            tts_provider=tts_provider,
+            tts_voices=tts_voices,
+            tts_cache_dir=tts_cache_dir,
         )
 
 
 SCHEDULERS = ("sm2", "fsrs")
+TTS_PROVIDERS = ("edge", "none")
 # Outside this range FSRS either barely schedules anything or floods the queue; a typo, most likely.
 MIN_RETENTION, MAX_RETENTION = 0.7, 0.97
 
@@ -179,6 +195,21 @@ def _parameters_env() -> tuple[float, ...] | None:
     except ValueError as error:
         msg = f"FSRS_PARAMETERS must be comma-separated numbers: {error}"
         raise ValueError(msg) from error
+
+
+def _voices_env() -> tuple[tuple[str, str], ...]:
+    """TTS_VOICES: per-language overrides, "DE:de-DE-ChristophNeural, PL:pl-PL-MarekNeural"."""
+    raw = os.environ.get("TTS_VOICES", "").strip()
+    voices = []
+    for part in raw.split(","):
+        if not part.strip():
+            continue
+        lang, sep, voice = part.partition(":")
+        if not sep or not lang.strip() or not voice.strip():
+            msg = f"TTS_VOICES entries look like LANG:voice-name, got {part.strip()!r}"
+            raise ValueError(msg)
+        voices.append((lang.strip().upper(), voice.strip()))
+    return tuple(voices)
 
 
 def _int_env(name: str, *, default: int, minimum: int) -> int:

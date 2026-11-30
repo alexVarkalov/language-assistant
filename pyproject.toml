@@ -9,6 +9,7 @@ dependencies = [
     "sqlalchemy",
     "psycopg",
     "fsrs>=6",
+    "edge-tts>=7",
 ]
 
 [project.optional-dependencies]

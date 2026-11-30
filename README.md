@@ -105,6 +105,10 @@ Environment variables:
   - `Hard` -> recalled, with effort: a shorter gap than Good (under SM-2 it counts as Good)
   - `Good` -> recalled: standard interval growth
   - `Easy` -> recalled instantly: a much longer gap; on a new card it skips the 10-minute steps
+- A 🔊 button on the card plays the foreign word (`TTS_PROVIDER=edge`: Microsoft's neural voices through
+  the unofficial, keyless `edge-tts`; `none` turns it off). Each clip is synthesised once and cached under
+  `TTS_CACHE_DIR`, so it keeps working for words already heard if the service ever goes away. Another
+  engine (Piper, a cloud TTS) is one class implementing `SpeechSynthesizer` in `vocab_bot/speech.py`.
 - `SCHEDULER=fsrs` uses [FSRS](https://github.com/open-spaced-repetition/py-fsrs), which times each review
   for a `DESIRED_RETENTION` chance of recall (default 0.9) and caps gaps at `MAX_INTERVAL_DAYS` (365);
   `sm2` keeps the original algorithm. Switching either way needs no migration. Every grade is logged to
@@ -502,6 +506,7 @@ git commit
 - `vocab_bot/lang_detect.py`: script-based (Cyrillic vs Latin) direction auto-detection
 - `vocab_bot/wordbank.py`: topic-dictionary data model and loader (see "Wordbank" above)
 - `vocab_bot/srs.py`: SM-2 style scheduling logic
+- `vocab_bot/speech.py`: text-to-speech providers behind `SpeechSynthesizer` (edge-tts today)
 - `vocab_bot/scheduling.py`: the SM-2 and FSRS schedulers behind one interface (review + button previews)
 - `vocab_bot/translations.py`: folding several translations of one word onto a single card
 - `vocab_bot/db.py`: database facade and lifecycle

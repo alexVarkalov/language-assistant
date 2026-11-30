@@ -147,6 +147,11 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   nullable card columns, filled lazily: a card with no `fsrs_state` is converted from its SM-2 fields on
   its first FSRS review, and an SM-2 review clears them — so switching schedulers needs no migration.
   `repetition` stays a success streak under both, because review direction is staged on it.
+- **Pronunciation is provider-agnostic**: `vocab_bot/speech.py` holds the engines behind `SpeechSynthesizer`
+  (`voice_for`, `synthesize`, `media_type`; only `EdgeTtsSynthesizer` today) and `build_synthesizer()` picks
+  one by `TTS_PROVIDER`. Everything else — what text to say (`speakable_text`), which side (the non-native
+  one), the disk cache keyed by voice id + text — is in `services/speech.py` and must stay engine-free.
+  A new engine = one class + one branch, never changes to the service or the API.
 - **Every grade is logged**: `CardStore._update_card_srs_sync` writes a `review_logs` row (the card as it was
   shown + the grade + the new schedule) in the same transaction as the card update. Nothing reads it yet; it
   is the review history a future FSRS scheduler needs to fit its weights. Any new grading path must keep it.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -12,6 +13,8 @@ from vocab_bot.config import Settings
 from vocab_bot.db import Database
 from vocab_bot.repositories import CardRepository, UserRepository
 from vocab_bot.services import ReviewService, UserService, scheduler_from_settings
+from vocab_bot.services.speech import SpeechService
+from vocab_bot.speech import build_synthesizer
 from vocab_bot.webapi.deps import ApiError
 from vocab_bot.webapi.routes import me_router, reviews_router
 
@@ -28,6 +31,17 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
             short_interval_minutes=settings.short_review_interval_minutes,
             native_lang=settings.native_lang,
             scheduler=scheduler_from_settings(settings),
+        )
+        synthesizer = build_synthesizer(settings)
+        app.state.speech_service = (
+            SpeechService(
+                synthesizer,
+                CardRepository(database),
+                cache_dir=Path(settings.tts_cache_dir),
+                native_lang=settings.native_lang,
+            )
+            if synthesizer is not None
+            else None
         )
         yield
 

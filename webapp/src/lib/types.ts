@@ -30,6 +30,8 @@ export interface QueueCard {
   // When each grade would bring the card back, keyed by quality ("0" | "2" | "3" | "5"), ISO UTC.
   // Optional: a server older than the app does not send it.
   previews?: Partial<Record<`${Quality}`, string>>;
+  // Which face carries the pronunciation button (its word is the foreign one); absent/null = no audio.
+  speak?: "prompt" | "answer" | null;
 }
 
 export interface QueueResponse {

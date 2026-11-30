@@ -4,6 +4,7 @@
   import { ApiError, type Api } from "../lib/api";
   import { t } from "../lib/i18n";
   import * as rs from "../lib/reviewState";
+  import { createSpeaker } from "../lib/speaker";
   import { haptic, hapticSuccess } from "../lib/telegram";
   import type { Locale, Quality, QueueCard } from "../lib/types";
 
@@ -22,6 +23,32 @@
   let review = $state<rs.ReviewState>(rs.load(cards, totalDue));
   const card = $derived(rs.current(review));
   const progress = $derived(rs.progress(review));
+
+  // svelte-ignore state_referenced_locally
+  const speaker = createSpeaker(api);
+  let speaking = $state(false);
+  let speakFailed = $state<number | null>(null);
+  // The speaker sits on the face showing the foreign word: on the front at once, on the back once revealed.
+  const canSpeak = $derived(
+    card !== null && (card.speak === "prompt" || (card.speak === "answer" && review.phase !== "prompt")),
+  );
+
+  $effect(() => () => speaker.dispose());
+
+  async function onSpeak(): Promise<void> {
+    if (card === null || speaking) return;
+    const id = card.id;
+    speaking = true;
+    haptic("light");
+    try {
+      await speaker.play(id);
+      speakFailed = null;
+    } catch {
+      speakFailed = id;
+    } finally {
+      speaking = false;
+    }
+  }
 
   // How long "Marked as known · Undo" stays up.
   const UNDO_MS = 5000;
@@ -106,9 +133,20 @@
 
   <!-- Keyed so each card mounts fresh on its front face: a reused instance would animate the previous
        card's un-flip while already showing the next card's answer text. -->
-  {#key card.id}
-    <Card {card} revealed={review.phase !== "prompt"} {locale} onreveal={onReveal} />
-  {/key}
+  <div class="stage">
+    {#key card.id}
+      <Card {card} revealed={review.phase !== "prompt"} {locale} onreveal={onReveal} />
+    {/key}
+    {#if canSpeak}
+      <button
+        class="speak"
+        class:failed={speakFailed === card.id}
+        disabled={speaking}
+        aria-label={t(locale, "listen")}
+        onclick={onSpeak}>{speakFailed === card.id ? "🔇" : "🔊"}</button
+      >
+    {/if}
+  </div>
 
   {#if review.error !== null}
     <p class="error">{review.error}</p>
@@ -136,6 +174,30 @@
     display: flex;
     justify-content: center;
     padding-bottom: 12px;
+  }
+
+  .stage {
+    flex: 1;
+    position: relative;
+    display: flex;
+  }
+
+  .speak {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 20px;
+    line-height: 44px;
+  }
+
+  .speak.failed {
+    opacity: 0.6;
   }
 
   .toast {

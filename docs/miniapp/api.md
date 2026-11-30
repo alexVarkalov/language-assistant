@@ -85,6 +85,8 @@ reminder opens the app root, but still supported).
   deployment's `NATIVE_LANG`: new cards prompt with the foreign word, well-known cards prompt with the
   native word, and in between the side is random, so the same card may get a different direction next
   time (README → "Review direction").
+- `speak` — which face carries the pronunciation button: the one showing the foreign word (`"prompt"` or
+  `"answer"`), or `null` when the deployment has no voice for that language or `TTS_PROVIDER=none`.
 - `previews` — when each grade (by `quality`) would bring the card back, computed by the deployment's
   scheduler at queue time; the app shows them on the grade buttons. Under FSRS they come from an unfuzzed
   scheduler, so the real date can differ by a few percent.
@@ -128,6 +130,14 @@ The card row is kept, so saving the same word again (chat or wordbank) cannot re
 never touches an existing row's state. Its SRS fields are not modified, so after `DELETE` it is due exactly as
 before. Known cards are excluded from the queue, `total_due`, `/api/me`'s `due_count` and the reminder poll.
 Both calls are idempotent; `404 card_not_found` for a card that is not the user's.
+
+### `GET /api/reviews/{card_id}/audio`
+
+The card's foreign side spoken aloud (`audio/mpeg` with edge-tts): its first translation, without notes in
+brackets. Synthesised once, then served from the disk cache; `Cache-Control: private, max-age=604800`.
+The app fetches it with the usual `Authorization` header and plays it from a `blob:` URL (hence
+`media-src 'self' blob:` in the CSP). Errors: `404 speech_disabled`, `404 card_not_found` (also when the
+side has nothing speakable), `503 speech_unavailable` (provider down and nothing cached).
 
 ## Versioning
 

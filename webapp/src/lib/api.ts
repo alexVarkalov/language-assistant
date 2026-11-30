@@ -19,9 +19,21 @@ export interface Api {
   grade(cardId: number, quality: Quality): Promise<GradeResponse>;
   markKnown(cardId: number): Promise<KnownResponse>;
   unmarkKnown(cardId: number): Promise<KnownResponse>;
+  audio(cardId: number): Promise<Blob>;
 }
 
 async function request<T>(fetchImpl: FetchLike, initData: string, path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(fetchImpl, initData, path, init);
+  return (await response.json()) as T;
+}
+
+// Audio needs the Authorization header too, so it is fetched (not an <audio src>) and played from a Blob.
+async function requestBlob(fetchImpl: FetchLike, initData: string, path: string): Promise<Blob> {
+  const response = await send(fetchImpl, initData, path);
+  return await response.blob();
+}
+
+async function send(fetchImpl: FetchLike, initData: string, path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("Authorization", `tma ${initData}`);
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
@@ -46,7 +58,7 @@ async function request<T>(fetchImpl: FetchLike, initData: string, path: string, 
     }
     throw new ApiError(response.status, body.error ?? `http_${response.status}`, body.message ?? response.statusText);
   }
-  return (await response.json()) as T;
+  return response;
 }
 
 export function createApi(initData: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Api {
@@ -66,5 +78,6 @@ export function createApi(initData: string, fetchImpl: FetchLike = (i, o) => fet
       request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "POST" }),
     unmarkKnown: (cardId) =>
       request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "DELETE" }),
+    audio: (cardId) => requestBlob(fetchImpl, initData, `/api/reviews/${cardId}/audio`),
   };
 }

@@ -207,7 +207,7 @@ curl -s http://127.0.0.1:8080/api/health     # {"status":"ok"}
 add_header X-Content-Type-Options nosniff always;
 add_header Referrer-Policy no-referrer always;
 # Telegram opens the app inside its own webview; allow framing only by telegram.org/web.telegram.org
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org" always;
 ```
 
 `/etc/nginx/sites-available/vocab` (`listen ... http2` is the pre-1.25 syntax; Ubuntu 24.04 ships nginx

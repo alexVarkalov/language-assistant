@@ -43,13 +43,16 @@ class QueueCard(BaseModel):
     next_review_at: datetime
     # When each grade would bring the card back, keyed by quality ("0", "2", "3", "5"): button labels.
     previews: dict[str, str] = {}
+    # Which face has a speaker button ("prompt" / "answer"), or None: no voice for the foreign language,
+    # or pronunciation off. Audio: GET /api/reviews/{id}/audio.
+    speak: Literal["prompt", "answer"] | None = None
 
     @field_serializer("next_review_at")
     def _serialize_next_review_at(self, value: datetime) -> str:
         return _iso_utc(value)
 
     @classmethod
-    def from_due(cls, due: DueCard) -> QueueCard:
+    def from_due(cls, due: DueCard, speak: Literal["prompt", "answer"] | None = None) -> QueueCard:
         return cls(
             id=due.card.id,
             direction=due.direction,
@@ -61,6 +64,7 @@ class QueueCard(BaseModel):
             interval_days=due.card.interval_days,
             next_review_at=due.card.next_review_at,
             previews={str(quality): _iso_utc(when) for quality, when in due.previews.items()},
+            speak=speak,
         )
 
 
