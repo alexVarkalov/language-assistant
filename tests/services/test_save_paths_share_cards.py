@@ -69,7 +69,7 @@ def _sections() -> tuple[Section, ...]:
     return (
         Section(
             title="основные понятия",
-            topics=(Topic(number=1, title="Местоимения", words=(WordEntry(ru="я", pl="ja", ipa="[ja]"),)),),
+            topics=(Topic(number=1, title="Местоимения", words=(WordEntry(ru="я", foreign="ja", ipa="[ja]"),)),),
         ),
     )
 

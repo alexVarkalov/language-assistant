@@ -34,7 +34,7 @@ def _sections() -> tuple[Section, ...]:
                 Topic(
                     number=1,
                     title="Местоимения",
-                    words=(WordEntry(ru="я", pl="ja", ipa="[ja]"), WordEntry(ru="ты", pl="ty", ipa="[tɨ]")),
+                    words=(WordEntry(ru="я", foreign="ja", ipa="[ja]"), WordEntry(ru="ты", foreign="ty", ipa="[tɨ]")),
                 ),
             ),
         ),
@@ -100,9 +100,9 @@ async def test_add_topic_words_maps_direction_when_pair_is_reversed() -> None:
 
 
 @pytest.mark.asyncio
-async def test_add_topic_words_skips_all_for_unrelated_pair() -> None:
+async def test_add_topic_words_skips_all_for_a_pair_without_russian() -> None:
     card_repo = AsyncMock()
-    service = WordbankService(_sections(), card_repo, _settings(source_lang="RU", target_lang="EN"))
+    service = WordbankService(_sections(), card_repo, _settings(source_lang="EN", target_lang="PL"))
 
     result = await service.add_topic_words(user_id=1, topic_number=1)
 
@@ -125,3 +125,18 @@ async def test_add_topic_words_stores_cards_native_side_first() -> None:
     kwargs = card_repo.insert_if_missing.await_args_list[0].kwargs
     assert (kwargs["source_lang"], kwargs["source_text"]) == ("RU", "я")
     assert (kwargs["target_lang"], kwargs["target_text"]) == ("PL", "ja")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("foreign_lang", ["EN", "DE"])
+async def test_add_topic_words_works_for_any_russian_pair(foreign_lang: str) -> None:
+    card_repo = AsyncMock()
+    card_repo.insert_if_missing.return_value = True
+    service = WordbankService(_sections(), card_repo, _settings(source_lang="RU", target_lang=foreign_lang))
+
+    result = await service.add_topic_words(user_id=1, topic_number=1)
+
+    assert result is not None
+    assert result.added == 2
+    kwargs = card_repo.insert_if_missing.await_args_list[0].kwargs
+    assert (kwargs["source_lang"], kwargs["source_text"], kwargs["target_lang"]) == ("RU", "я", foreign_lang)

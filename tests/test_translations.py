@@ -23,6 +23,29 @@ def test_a_stored_grammar_note_survives_a_plainer_save() -> None:
     assert merge_translations("kapcie (l.mn.)", "kapcie") == "kapcie (l.mn.)"
 
 
+@pytest.mark.parametrize(
+    ("stored", "addition"),
+    [
+        ("der Husten", "Husten"),
+        ("Husten", "der Husten"),
+        ("die Stadt; der Ort", "Stadt"),
+        ("das Fass", "Fass"),
+        ("to greet (vt)", "greet"),
+        ("greet", "to greet"),
+    ],
+)
+def test_an_article_or_infinitive_to_does_not_make_a_duplicate(stored: str, addition: str) -> None:
+    # The RU-DE/RU-EN wordbanks write "der Husten" / "to greet"; DeepL usually answers "Husten" / "greet".
+    assert merge_translations(stored, addition) == stored
+
+
+def test_a_different_article_word_is_still_a_new_translation() -> None:
+    assert merge_translations("der Husten", "die Erkältung") == "der Husten; die Erkältung"
+    # "die" alone is a word in its own right, not an article.
+    assert merge_translations("to die", "die") == "to die"
+    assert merge_translations("sterben", "die") == "sterben; die"
+
+
 def test_stops_growing_at_the_limit() -> None:
     full = "a; b; c; d"
     assert merge_translations(full, "e") == full

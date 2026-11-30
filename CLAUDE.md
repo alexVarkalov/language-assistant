@@ -115,9 +115,10 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   `CallbackQueryHandler` regex in `handlers/__init__.py`; parse with `data.split(":", maxsplit=N)` and validate
   before `int()`. The `wb:` prefix (wordbank) is the one exception — routed through its own conditionally
   registered `CallbackQueryHandler` in `handlers/wordbank.py`, since the feature itself is conditional.
-- **Wordbank data**: `data/ru_pl_dictionary.json` (loaded via `WORDBANK_PATH`) is derived from a copyrighted
-  commercial dictionary. This repo is public — **never `git add` that JSON or the source PDF**; both are
-  gitignored (`data/`, `*.pdf`). Regenerate with `scripts/parse_ru_pl_dictionary.py` and deploy the file
+- **Wordbank data**: `data/ru_{pl,en,de}_dictionary.json` (one per deployment, loaded via `WORDBANK_PATH`)
+  are derived from copyrighted commercial dictionaries. This repo is public — **never `git add` that JSON or the source PDF**; both are
+  gitignored (`data/`, `*.pdf`). Regenerate with `scripts/parse_ru_pl_dictionary.py` (PL) or
+  `scripts/parse_tp_dictionary.py` (EN/DE) and deploy the file
   directly to the target host (like `.env`), not via git.
 - **HTML replies**: `reply_html`/`edit_message_text(parse_mode=HTML)`; escape dynamic content with `html.escape()`.
 - **Timestamps**: always UTC-aware (`datetime.now(tz=UTC)`); user timezone stored as IANA string, converted for

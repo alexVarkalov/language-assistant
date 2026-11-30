@@ -34,12 +34,12 @@ class WordbankService:
             return None
         _, topic = found
 
-        # The dictionary data is always RU->PL; map it onto whichever of this
-        # deployment's two configured languages is actually RU vs PL.
-        if self._settings.source_lang == "RU" and self._settings.target_lang == "PL":
-            pairs = [(word.ru, word.pl) for word in topic.words]
-        elif self._settings.source_lang == "PL" and self._settings.target_lang == "RU":
-            pairs = [(word.pl, word.ru) for word in topic.words]
+        # Every wordbank is Russian -> this deployment's other language (the file deployed with it); map it
+        # onto whichever configured side is Russian.
+        if self._settings.source_lang == "RU" and self._settings.target_lang != "RU":
+            pairs = [(word.ru, word.foreign) for word in topic.words]
+        elif self._settings.target_lang == "RU" and self._settings.source_lang != "RU":
+            pairs = [(word.foreign, word.ru) for word in topic.words]
         else:
             return WordbankAddResult(topic_title=topic.title, added=0, skipped=len(topic.words))
 

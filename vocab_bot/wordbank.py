@@ -6,9 +6,17 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class WordEntry:
+    """One dictionary line: the Russian word and its translation into the deployment's other language."""
+
     ru: str
-    pl: str
-    ipa: str
+    foreign: str
+    ipa: str = ""
+
+
+def _word_entry(raw: dict) -> WordEntry:
+    # The RU-PL file predates other languages and names the foreign side "pl"; newer files use "foreign".
+    foreign = raw["foreign"] if "foreign" in raw else raw["pl"]
+    return WordEntry(ru=raw["ru"], foreign=foreign, ipa=raw.get("ipa", ""))
 
 
 @dataclass(frozen=True)
@@ -35,7 +43,7 @@ def load_wordbank(path: str) -> tuple[Section, ...]:
                 Topic(
                     number=raw_topic["number"],
                     title=raw_topic["title"],
-                    words=tuple(WordEntry(**raw_word) for raw_word in raw_topic["words"]),
+                    words=tuple(_word_entry(raw_word) for raw_word in raw_topic["words"]),
                 )
                 for raw_topic in raw_section["topics"]
             ),

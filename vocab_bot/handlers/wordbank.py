@@ -41,7 +41,7 @@ def topic_preview_text(locale: str, topic: Topic) -> str:
     lines = [header]
     preview = topic.words[:PREVIEW_WORD_LIMIT]
     for word in preview:
-        lines.append(f"{html.escape(word.ru)} — {html.escape(word.pl)}")
+        lines.append(f"{html.escape(word.ru)} — {html.escape(word.foreign)}")
     remaining = len(topic.words) - len(preview)
     if remaining > 0:
         lines.append(t(locale, "wordbank_topic_more", count=remaining))

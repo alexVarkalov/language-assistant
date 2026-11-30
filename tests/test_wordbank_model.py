@@ -36,13 +36,15 @@ def test_load_wordbank_builds_frozen_structures(tmp_path: Path) -> None:
                 Topic(
                     number=1,
                     title="Местоимения",
-                    words=(WordEntry(ru="я", pl="ja", ipa="[ja]"), WordEntry(ru="ты", pl="ty", ipa="[tɨ]")),
+                    words=(WordEntry(ru="я", foreign="ja", ipa="[ja]"), WordEntry(ru="ты", foreign="ty", ipa="[tɨ]")),
                 ),
             ),
         ),
         Section(
             title="питание",
-            topics=(Topic(number=3, title="Продукты", words=(WordEntry(ru="хлеб", pl="chleb (m)", ipa="[hlep]"),)),),
+            topics=(
+                Topic(number=3, title="Продукты", words=(WordEntry(ru="хлеб", foreign="chleb (m)", ipa="[hlep]"),)),
+            ),
         ),
     )
 
@@ -59,3 +61,18 @@ def test_find_topic_hit_and_miss(tmp_path: Path) -> None:
     assert topic.title == "Продукты"
 
     assert find_topic(sections, 999) is None
+
+
+def test_load_wordbank_reads_the_language_neutral_format(tmp_path: Path) -> None:
+    data = [
+        {
+            "title": "город",
+            "topics": [{"number": 78, "title": "Город", "words": [{"ru": "город", "foreign": "die Stadt"}]}],
+        }
+    ]
+    data_file = tmp_path / "dict.json"
+    data_file.write_text(json.dumps(data), encoding="utf-8")
+
+    (section,) = load_wordbank(str(data_file))
+
+    assert section.topics[0].words == (WordEntry(ru="город", foreign="die Stadt", ipa=""),)

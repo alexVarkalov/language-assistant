@@ -8,7 +8,9 @@ target side is a short list rather than a single string.
 
 Nothing here ever replaces what a card already holds: a translation is added only when the card does
 not have it yet, and a stored "kapcie (l.mn.)" is kept in preference to a bare "kapcie", so the
-wordbank's grammatical notes survive a later hand-typed save.
+wordbank's grammatical notes survive a later hand-typed save. The same goes for the grammar the
+wordbanks write into the word itself: a German article ("der Husten") or an English infinitive marker
+("to greet") — DeepL usually answers without them, and "Husten" must not land next to "der Husten".
 """
 
 from __future__ import annotations
@@ -20,11 +22,14 @@ MAX_TRANSLATIONS = 4
 
 _PARENTHETICAL = re.compile(r"\([^)]*\)")
 _WHITESPACE = re.compile(r"\s+")
+# Only in front of a further word: "die" on its own (English "to die") is the translation itself.
+_LEADING_GRAMMAR_WORD = re.compile(r"^(?:der|die|das|to) (?=\S)")
 
 
 def _comparable(translation: str) -> str:
-    """The form two translations are judged equal by: no case, no notes, no stray spacing."""
-    return _WHITESPACE.sub(" ", _PARENTHETICAL.sub(" ", translation)).strip().lower()
+    """The form two translations are judged equal by: no case, notes, article/"to", or stray spacing."""
+    plain = _WHITESPACE.sub(" ", _PARENTHETICAL.sub(" ", translation)).strip().lower()
+    return _LEADING_GRAMMAR_WORD.sub("", plain)
 
 
 def split_translations(stored: str) -> list[str]:

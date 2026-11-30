@@ -108,7 +108,8 @@ Environment variables:
 
 On deployments with `WORDBANK_PATH` set, `/wordbank` lets a user browse a pre-parsed topic dictionary
 (section → topic) and add every word in a topic as a card in one tap, skipping any word they've already
-saved. Currently this only exists for the RU↔PL deployment, built from a commercial print dictionary.
+saved. Each Russian pair has its own, built from the matching commercial print dictionary (T&P Books
+"9000 слов" topic dictionaries): RU↔PL, RU↔EN and RU↔DE.
 
 **The parsed dictionary JSON (and its source PDF) are intentionally never committed to this repo** — this
 repo is public, and that content is copyrighted. `scripts/parse_ru_pl_dictionary.py` (requires `pdftotext`
@@ -120,7 +121,13 @@ uv run python scripts/parse_ru_pl_dictionary.py "path/to/source.pdf" data/ru_pl_
 scp data/ru_pl_dictionary.json <host>:/home/app/language-assistant/data/ru_pl_dictionary.json
 ```
 
-Then set `WORDBANK_PATH=data/ru_pl_dictionary.json` in that deployment's `.env` and restart the service.
+The RU↔EN and RU↔DE books print a transliteration in a private font instead of IPA, so they have their own
+parser, `scripts/parse_tp_dictionary.py <en|de> <source.pdf> <output.json> [--debug]`. For German it turns
+the book's gender marks into articles (`Stadt (f)` → `die Stadt`); `--debug` lists any body line it could
+not place, which should be none but the back-cover ISBN.
+
+Then set `WORDBANK_PATH=data/ru_<lang>_dictionary.json` in that deployment's `.env` and restart the bot.
+Any Russian pair can use a wordbank: words are `{ru, foreign}` (the RU↔PL file's older `pl` key still loads).
 
 ## Mini App (Telegram Web App)
 

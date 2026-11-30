@@ -44,7 +44,7 @@ def _sections() -> tuple[Section, ...]:
                 Topic(
                     number=1,
                     title="Местоимения",
-                    words=(WordEntry(ru="я", pl="ja", ipa="[ja]"), WordEntry(ru="ты", pl="ty", ipa="[tɨ]")),
+                    words=(WordEntry(ru="я", foreign="ja", ipa="[ja]"), WordEntry(ru="ты", foreign="ty", ipa="[tɨ]")),
                 ),
             ),
         ),
@@ -130,7 +130,7 @@ def test_topics_keyboard_has_back_button() -> None:
 
 
 def test_topic_preview_text_truncates_long_topics() -> None:
-    words = tuple(WordEntry(ru=f"ru{i}", pl=f"pl{i}", ipa="[x]") for i in range(PREVIEW_WORD_LIMIT + 5))
+    words = tuple(WordEntry(ru=f"ru{i}", foreign=f"pl{i}", ipa="[x]") for i in range(PREVIEW_WORD_LIMIT + 5))
     topic = Topic(number=1, title="Big topic", words=words)
 
     text = topic_preview_text("en", topic)
