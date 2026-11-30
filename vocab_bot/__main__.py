@@ -12,7 +12,13 @@ from vocab_bot.db import Database
 from vocab_bot.handlers import due_poll, register_handlers
 from vocab_bot.i18n import DEFAULT_LOCALE, t
 from vocab_bot.repositories import CardRepository, PendingRepository, UserRepository
-from vocab_bot.services import DueNotificationService, ReviewService, TranslationService, UserService
+from vocab_bot.services import (
+    DueNotificationService,
+    ReviewService,
+    TranslationService,
+    UserService,
+    scheduler_from_settings,
+)
 from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.wordbank import load_wordbank
 
@@ -52,6 +58,7 @@ async def _post_init(application: Application) -> None:
         card_repo,
         short_interval_minutes=settings.short_review_interval_minutes,
         native_lang=settings.native_lang,
+        scheduler=scheduler_from_settings(settings),
     )
     if settings.wordbank_path is not None:
         sections = load_wordbank(settings.wordbank_path)

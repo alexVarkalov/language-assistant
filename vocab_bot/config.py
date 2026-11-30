@@ -46,6 +46,13 @@ class Settings:
     webapp_api_host: str = "127.0.0.1"
     webapp_api_port: int = 8080
     webapp_initdata_max_age: int = 86400
+    # Review scheduler (vocab_bot/scheduling.py): "sm2" (the original) or "fsrs".
+    scheduler: str = "sm2"
+    # FSRS only: the recall probability reviews are timed for, the longest gap, and fitted weights
+    # (None = the library's defaults; fit them on the review_logs history once there is enough).
+    desired_retention: float = 0.9
+    max_interval_days: int = 365
+    fsrs_parameters: tuple[float, ...] | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -111,6 +118,14 @@ class Settings:
         webapp_api_port = _int_env("WEBAPP_API_PORT", default=8080, minimum=1)
         webapp_initdata_max_age = _int_env("WEBAPP_INITDATA_MAX_AGE", default=86400, minimum=60)
 
+        scheduler = os.environ.get("SCHEDULER", "").strip().lower() or "sm2"
+        if scheduler not in SCHEDULERS:
+            msg = f"SCHEDULER must be one of {', '.join(SCHEDULERS)}, got {scheduler!r}"
+            raise ValueError(msg)
+        desired_retention = _retention_env()
+        max_interval_days = _int_env("MAX_INTERVAL_DAYS", default=365, minimum=1)
+        fsrs_parameters = _parameters_env()
+
         return cls(
             bot_token=token,
             deepl_api_key=deepl,
@@ -128,7 +143,42 @@ class Settings:
             webapp_api_host=webapp_api_host,
             webapp_api_port=webapp_api_port,
             webapp_initdata_max_age=webapp_initdata_max_age,
+            scheduler=scheduler,
+            desired_retention=desired_retention,
+            max_interval_days=max_interval_days,
+            fsrs_parameters=fsrs_parameters,
         )
+
+
+SCHEDULERS = ("sm2", "fsrs")
+# Outside this range FSRS either barely schedules anything or floods the queue; a typo, most likely.
+MIN_RETENTION, MAX_RETENTION = 0.7, 0.97
+
+
+def _retention_env() -> float:
+    raw = os.environ.get("DESIRED_RETENTION", "").strip()
+    if not raw:
+        return 0.9
+    try:
+        value = float(raw)
+    except ValueError:
+        value = -1.0
+    if not MIN_RETENTION <= value <= MAX_RETENTION:
+        msg = f"DESIRED_RETENTION must be a number from {MIN_RETENTION} to {MAX_RETENTION}, got {raw!r}"
+        raise ValueError(msg)
+    return value
+
+
+def _parameters_env() -> tuple[float, ...] | None:
+    """FSRS_PARAMETERS: the optimizer's comma-separated weights, or empty for the library defaults."""
+    raw = os.environ.get("FSRS_PARAMETERS", "").strip()
+    if not raw:
+        return None
+    try:
+        return tuple(float(part) for part in raw.split(",") if part.strip())
+    except ValueError as error:
+        msg = f"FSRS_PARAMETERS must be comma-separated numbers: {error}"
+        raise ValueError(msg) from error
 
 
 def _int_env(name: str, *, default: int, minimum: int) -> int:

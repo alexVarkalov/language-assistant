@@ -31,6 +31,28 @@ class Card:
     interval_days: float
     repetition: int
     next_review_at: datetime
+    # FSRS memory state (vocab_bot/scheduling.py); all None until the card is first reviewed under FSRS,
+    # and cleared again by an SM-2 review, so they are only ever what FSRS itself last wrote.
+    stability: float | None = None
+    difficulty: float | None = None
+    fsrs_state: int | None = None  # fsrs.State: 1 learning, 2 review, 3 relearning
+    fsrs_step: int | None = None  # index into the learning/relearning steps while in one
+    last_reviewed_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class CardSchedule:
+    """Everything a graded review writes back to a card. Produced by a scheduler, stored as one update."""
+
+    next_review_at: datetime
+    ease_factor: float
+    interval_days: float
+    repetition: int
+    last_reviewed_at: datetime
+    stability: float | None = None
+    difficulty: float | None = None
+    fsrs_state: int | None = None
+    fsrs_step: int | None = None
 
 
 @dataclass(frozen=True)

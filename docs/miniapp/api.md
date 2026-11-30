@@ -67,7 +67,13 @@ reminder opens the app root, but still supported).
       "answer_lang": "RU",
       "repetition": 2,
       "interval_days": 6.0,
-      "next_review_at": "2026-09-13T08:00:00Z"
+      "next_review_at": "2026-09-13T08:00:00Z",
+      "previews": {
+        "0": "2026-09-13T08:10:00Z",
+        "2": "2026-09-17T08:00:00Z",
+        "3": "2026-09-20T08:00:00Z",
+        "5": "2026-09-29T08:00:00Z"
+      }
     }
   ],
   "total_due": 12
@@ -79,6 +85,9 @@ reminder opens the app root, but still supported).
   deployment's `NATIVE_LANG`: new cards prompt with the foreign word, well-known cards prompt with the
   native word, and in between the side is random, so the same card may get a different direction next
   time (README → "Review direction").
+- `previews` — when each grade (by `quality`) would bring the card back, computed by the deployment's
+  scheduler at queue time; the app shows them on the grade buttons. Under FSRS they come from an unfuzzed
+  scheduler, so the real date can differ by a few percent.
 - The answer is sent up-front on purpose: reviews are self-graded, and it avoids a round-trip on flip.
 - `total_due` may exceed `len(cards)` when capped by `limit`.
 
@@ -88,8 +97,9 @@ reminder opens the app root, but still supported).
 { "quality": 3 }
 ```
 
-`quality` ∈ `{0, 3, 5}` (Again / Good / Easy — the only values the chat UI produces; the SRS accepts 0–5 but the
-API restricts to these three to keep both UIs identical).
+`quality` ∈ `{0, 2, 3, 5}` (Again / Hard / Good / Easy, on the SM-2 scale the API started with). Hard was
+added with FSRS; app builds cached by Telegram from before it still send only 0/3/5, which stay valid.
+Under `SCHEDULER=sm2`, Hard is scheduled exactly like Good.
 
 ```json
 {

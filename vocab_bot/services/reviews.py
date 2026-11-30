@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
+from vocab_bot.config import Settings
 from vocab_bot.persistence import Card
 from vocab_bot.repositories import CardRepository
-from vocab_bot.srs import SrsState, next_review_datetime
+from vocab_bot.scheduling import FsrsScheduler, Scheduler, Sm2Scheduler
 
 # A direction names the side the user has to recall, so "source" prompts with the target text.
 Direction = Literal["source", "target"]
@@ -43,6 +44,19 @@ class DueCard:
     prompt_lang: str
     answer_text: str
     answer_lang: str
+    # Where each grade (quality 0/2/3/5) would send the card, for the app's buttons. Empty if not computed.
+    previews: dict[int, datetime] = field(default_factory=dict)
+
+
+def scheduler_from_settings(settings: Settings) -> Scheduler:
+    if settings.scheduler == "fsrs":
+        return FsrsScheduler(
+            desired_retention=settings.desired_retention,
+            parameters=settings.fsrs_parameters,
+            short_interval_minutes=settings.short_review_interval_minutes,
+            maximum_interval_days=settings.max_interval_days,
+        )
+    return Sm2Scheduler(settings.short_review_interval_minutes)
 
 
 def pick_direction(rng: random.Random | None = None) -> Direction:
@@ -78,7 +92,8 @@ def direction_for_card(card: Card, native_lang: str | None, rng: random.Random |
     return "source" if source_is_native == answer_is_native else "target"
 
 
-def build_due_card(card: Card, direction: Direction) -> DueCard:
+def build_due_card(card: Card, direction: Direction, previews: dict[int, datetime] | None = None) -> DueCard:
+    previews = previews or {}
     # "source" means the user must recall source_text, so the prompt shows the target side.
     if direction == "source":
         return DueCard(
@@ -88,6 +103,7 @@ def build_due_card(card: Card, direction: Direction) -> DueCard:
             prompt_lang=card.target_lang,
             answer_text=card.source_text,
             answer_lang=card.source_lang,
+            previews=previews,
         )
     return DueCard(
         card=card,
@@ -96,6 +112,7 @@ def build_due_card(card: Card, direction: Direction) -> DueCard:
         prompt_lang=card.source_lang,
         answer_text=card.target_text,
         answer_lang=card.target_lang,
+        previews=previews,
     )
 
 
@@ -107,9 +124,10 @@ class ReviewService:
         short_interval_minutes: int = 10,
         native_lang: str | None = None,
         rng: random.Random | None = None,
+        scheduler: Scheduler | None = None,
     ) -> None:
         self._card_repo = card_repo
-        self._short_interval_minutes = max(1, short_interval_minutes)
+        self._scheduler = scheduler if scheduler is not None else Sm2Scheduler(short_interval_minutes)
         self._native_lang = native_lang
         self._rng = rng
 
@@ -120,24 +138,16 @@ class ReviewService:
         card = await self._card_repo.get(card_id, user_id)
         if card is None:
             return None
-        before = SrsState(card.ease_factor, card.interval_days, card.repetition)
         now = _now()
-        when, after = next_review_datetime(before, quality, now, self._short_interval_minutes)
+        schedule = self._scheduler.review(card, quality, now)
         await self._card_repo.update_srs(
-            card_id=card.id,
-            user_id=card.user_id,
-            ease_factor=after.ease_factor,
-            interval_days=after.interval_days,
-            repetition=after.repetition,
-            next_review_at=when,
-            quality=quality,
-            reviewed_at=now,
+            card_id=card.id, user_id=card.user_id, schedule=schedule, quality=quality, reviewed_at=now
         )
         return GradeResult(
-            next_review_at=when,
-            ease_factor=after.ease_factor,
-            interval_days=after.interval_days,
-            repetition=after.repetition,
+            next_review_at=schedule.next_review_at,
+            ease_factor=schedule.ease_factor,
+            interval_days=schedule.interval_days,
+            repetition=schedule.repetition,
         )
 
     async def mark_known(self, *, card_id: int, user_id: int) -> bool:
@@ -158,7 +168,13 @@ class ReviewService:
         cards = await self._card_repo.list_due_for_user(user_id, limit=limit)
         if first_card_id is not None:
             cards.sort(key=lambda card: card.id != first_card_id)
-        return [build_due_card(card, direction_for_card(card, self._native_lang, self._rng)) for card in cards]
+        now = _now()
+        return [
+            build_due_card(
+                card, direction_for_card(card, self._native_lang, self._rng), self._scheduler.preview(card, now)
+            )
+            for card in cards
+        ]
 
     async def count_due_for_user(self, *, user_id: int) -> int:
         return await self._card_repo.count_due_for_user(user_id)

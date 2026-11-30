@@ -42,6 +42,15 @@ describe("createApi", () => {
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
   });
 
+  it("sends Hard as quality 2", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
+    const api = createApi("x", fetchImpl);
+
+    await api.grade(7, 2);
+
+    expect(fetchImpl.mock.calls[0]![1]?.body).toBe('{"quality":2}');
+  });
+
   it("marks and unmarks a card as known", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { card_id: 7, known: true }));
     const api = createApi("x", fetchImpl);

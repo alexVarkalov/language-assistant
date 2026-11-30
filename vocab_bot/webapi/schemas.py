@@ -41,6 +41,8 @@ class QueueCard(BaseModel):
     repetition: int
     interval_days: float
     next_review_at: datetime
+    # When each grade would bring the card back, keyed by quality ("0", "2", "3", "5"): button labels.
+    previews: dict[str, str] = {}
 
     @field_serializer("next_review_at")
     def _serialize_next_review_at(self, value: datetime) -> str:
@@ -58,6 +60,7 @@ class QueueCard(BaseModel):
             repetition=due.card.repetition,
             interval_days=due.card.interval_days,
             next_review_at=due.card.next_review_at,
+            previews={str(quality): _iso_utc(when) for quality, when in due.previews.items()},
         )
 
 
@@ -67,7 +70,8 @@ class QueueResponse(BaseModel):
 
 
 class GradeRequest(BaseModel):
-    quality: Literal[0, 3, 5]
+    # Again / Hard / Good / Easy. Hard (2) came with FSRS; older cached app builds send only 0/3/5.
+    quality: Literal[0, 2, 3, 5]
 
 
 class KnownResponse(BaseModel):

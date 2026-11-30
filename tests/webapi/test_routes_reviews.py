@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -42,7 +42,8 @@ def authed_app(app: FastAPI) -> FastAPI:
 @pytest.mark.asyncio
 async def test_queue_returns_resolved_cards(authed_app: FastAPI) -> None:
     review_service = authed_app.state.review_service
-    review_service.list_due_cards_for_user.return_value = [build_due_card(_card(), "target")]
+    previews = {0: WHEN, 2: WHEN + timedelta(days=2), 3: WHEN + timedelta(days=4), 5: WHEN + timedelta(days=9)}
+    review_service.list_due_cards_for_user.return_value = [build_due_card(_card(), "target", previews)]
     review_service.count_due_for_user.return_value = 12
 
     async with _client(authed_app) as client:
@@ -61,6 +62,12 @@ async def test_queue_returns_resolved_cards(authed_app: FastAPI) -> None:
                 "repetition": 2,
                 "interval_days": 6.0,
                 "next_review_at": "2026-09-13T08:00:00Z",
+                "previews": {
+                    "0": "2026-09-13T08:00:00Z",
+                    "2": "2026-09-15T08:00:00Z",
+                    "3": "2026-09-17T08:00:00Z",
+                    "5": "2026-09-22T08:00:00Z",
+                },
             }
         ],
         "total_due": 12,
@@ -114,6 +121,20 @@ async def test_grade_happy_path(authed_app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
+async def test_grade_accepts_hard(authed_app: FastAPI) -> None:
+    review_service = authed_app.state.review_service
+    review_service.apply_grade.return_value = GradeResult(
+        next_review_at=WHEN, ease_factor=2.5, interval_days=2.0, repetition=3
+    )
+
+    async with _client(authed_app) as client:
+        response = await client.post("/api/reviews/42/grade", json={"quality": 2}, headers=auth_header())
+
+    assert response.status_code == 200
+    review_service.apply_grade.assert_awaited_once_with(card_id=42, user_id=123, quality=2)
+
+
+@pytest.mark.asyncio
 async def test_grade_unknown_card_is_404(authed_app: FastAPI) -> None:
     authed_app.state.review_service.apply_grade.return_value = None
 
@@ -125,7 +146,7 @@ async def test_grade_unknown_card_is_404(authed_app: FastAPI) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("quality", [1, 2, 4, 7, -1, "good"])
+@pytest.mark.parametrize("quality", [1, 4, 7, -1, "good"])
 async def test_grade_rejects_unsupported_quality(authed_app: FastAPI, quality: object) -> None:
     async with _client(authed_app) as client:
         response = await client.post("/api/reviews/42/grade", json={"quality": quality}, headers=auth_header())

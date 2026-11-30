@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from vocab_bot.persistence import CardSchedule
 from vocab_bot.repositories.cards import CardRepository
 
 
@@ -108,24 +109,10 @@ async def test_card_repository_update_srs_forwards_the_review() -> None:
     when = datetime(2026, 1, 5, tzinfo=UTC)
     reviewed = datetime(2026, 1, 1, tzinfo=UTC)
 
-    await repo.update_srs(
-        card_id=5,
-        user_id=7,
-        ease_factor=2.6,
-        interval_days=4.0,
-        repetition=3,
-        next_review_at=when,
-        quality=3,
-        reviewed_at=reviewed,
-    )
+    schedule = CardSchedule(when, 2.6, 4.0, 3, reviewed)
+
+    await repo.update_srs(card_id=5, user_id=7, schedule=schedule, quality=3, reviewed_at=reviewed)
 
     db.update_card_srs.assert_awaited_once_with(
-        card_id=5,
-        user_id=7,
-        ease_factor=2.6,
-        interval_days=4.0,
-        repetition=3,
-        next_review_at=when,
-        quality=3,
-        reviewed_at=reviewed,
+        card_id=5, user_id=7, schedule=schedule, quality=3, reviewed_at=reviewed
     )

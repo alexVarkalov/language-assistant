@@ -4,7 +4,7 @@ Telegram bot for vocabulary learning with translation and spaced repetition.
 
 Each deployment is fixed to one language pair (default: Polish <-> Russian). It auto-detects which of the two
 languages you typed (by script — Cyrillic vs Latin) and translates to the other, lets you save the word, and
-schedules reviews using an SM-2 style algorithm.
+schedules reviews with FSRS or the original SM-2 style algorithm (`SCHEDULER`, per deployment).
 
 ## Features
 
@@ -13,7 +13,8 @@ schedules reviews using an SM-2 style algorithm.
 - Show multiple translation options and save the chosen one
 - Background due-card polling with one consolidated "N cards to review" reminder per user, sent at fixed
   local times the user picks with `/reminders` (1, 2 or 3 times a day); reviews happen in the Mini App
-- Self-grading flow (`Again`, `Good`, `Easy`) in the Telegram Mini App
+- Self-grading flow (`Again`, `Hard`, `Good`, `Easy`, each showing when the card would come back) in the
+  Telegram Mini App
 - Review direction follows how well you know a card: recognise it first, produce it later
 - PostgreSQL persistence via SQLAlchemy ORM
 
@@ -99,10 +100,15 @@ Environment variables:
 - When cards are due, the bot sends one "N cards to review" reminder at your next reminder time, with an
   **Open in app** button (also reachable any time via the Menu Button next to the input field). Reviews
   happen only in the Mini App.
-- Flip the card, then grade yourself:
-  - `Again` -> reset progress for that card
-  - `Good` -> standard interval growth
-  - `Easy` -> larger ease factor / spacing
+- Flip the card, then grade yourself (each button shows when that grade would bring the card back):
+  - `Again` -> you did not recall it: back in 10 minutes, progress reset
+  - `Hard` -> recalled, with effort: a shorter gap than Good (under SM-2 it counts as Good)
+  - `Good` -> recalled: standard interval growth
+  - `Easy` -> recalled instantly: a much longer gap; on a new card it skips the 10-minute steps
+- `SCHEDULER=fsrs` uses [FSRS](https://github.com/open-spaced-repetition/py-fsrs), which times each review
+  for a `DESIRED_RETENTION` chance of recall (default 0.9) and caps gaps at `MAX_INTERVAL_DAYS` (365);
+  `sm2` keeps the original algorithm. Switching either way needs no migration. Every grade is logged to
+  `review_logs`, the history FSRS's weights (`FSRS_PARAMETERS`) can later be fitted to.
 
 ## Wordbank (topic-dictionary batch-add)
 
@@ -496,6 +502,7 @@ git commit
 - `vocab_bot/lang_detect.py`: script-based (Cyrillic vs Latin) direction auto-detection
 - `vocab_bot/wordbank.py`: topic-dictionary data model and loader (see "Wordbank" above)
 - `vocab_bot/srs.py`: SM-2 style scheduling logic
+- `vocab_bot/scheduling.py`: the SM-2 and FSRS schedulers behind one interface (review + button previews)
 - `vocab_bot/translations.py`: folding several translations of one word onto a single card
 - `vocab_bot/db.py`: database facade and lifecycle
 - `vocab_bot/services/notifications.py`: who gets the consolidated "cards to review" reminder and when

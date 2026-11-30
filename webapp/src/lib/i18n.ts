@@ -5,6 +5,7 @@ const MESSAGES = {
     loading: "Loading…",
     tap_to_reveal: "Tap to reveal",
     again: "Again",
+    hard: "Hard",
     good: "Good",
     easy: "Easy",
     know_it: "✓ I know it",
@@ -21,11 +22,17 @@ const MESSAGES = {
     not_in_telegram: "Open this page from the bot's menu button in Telegram.",
     error_generic: "Something went wrong.",
     retry: "Retry",
+    unit_minutes: "{n}m",
+    unit_hours: "{n}h",
+    unit_days: "{n}d",
+    unit_months: "{n}mo",
+    unit_years: "{n}y",
   },
   ru: {
     loading: "Загрузка…",
     tap_to_reveal: "Нажми, чтобы открыть",
     again: "Снова",
+    hard: "Трудно",
     good: "Хорошо",
     easy: "Легко",
     know_it: "✓ Уже знаю",
@@ -42,6 +49,11 @@ const MESSAGES = {
     not_in_telegram: "Откройте эту страницу через кнопку меню бота в Telegram.",
     error_generic: "Что-то пошло не так.",
     retry: "Повторить",
+    unit_minutes: "{n} мин",
+    unit_hours: "{n} ч",
+    unit_days: "{n} д",
+    unit_months: "{n} мес",
+    unit_years: "{n} г",
   },
 } as const satisfies Record<Locale, Record<string, string>>;
 
@@ -63,4 +75,18 @@ export function formatDateTime(iso: string, timeZone: string, locale: Locale): s
   } catch {
     return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
   }
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// "10m", "5h", "4d", "3mo", "1y": how far away a grade would send the card, for the button labels.
+export function formatInterval(ms: number, locale: Locale): string {
+  if (ms < HOUR) return t(locale, "unit_minutes", { n: Math.max(1, Math.round(ms / MINUTE)) });
+  if (ms < DAY) return t(locale, "unit_hours", { n: Math.round(ms / HOUR) });
+  const days = Math.round(ms / DAY);
+  if (days < 30) return t(locale, "unit_days", { n: days });
+  if (days < 365) return t(locale, "unit_months", { n: Math.round(days / 30) });
+  return t(locale, "unit_years", { n: Math.round(days / 365) });
 }

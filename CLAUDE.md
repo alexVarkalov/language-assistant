@@ -140,6 +140,13 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   native word so the user produces the foreign one. A card whose languages don't include `native_lang`
   (or a `Settings` without one — `NATIVE_LANG` has no default) falls back to the old random pick. Note `card.source_lang` is whichever
   language the *user typed*, not `SOURCE_LANG`, so never treat "source" as "foreign".
+- **Scheduling goes through `vocab_bot/scheduling.py`**: `Sm2Scheduler` and `FsrsScheduler` share one
+  interface (`review` → `CardSchedule`, `preview` → date per grade), picked per deployment by `SCHEDULER`
+  via `scheduler_from_settings()`; the bot and the API must build the same one (guarded by
+  `tests/test_main_post_init.py`). Grades are `quality` 0/2/3/5 (Again/Hard/Good/Easy). FSRS state lives in
+  nullable card columns, filled lazily: a card with no `fsrs_state` is converted from its SM-2 fields on
+  its first FSRS review, and an SM-2 review clears them — so switching schedulers needs no migration.
+  `repetition` stays a success streak under both, because review direction is staged on it.
 - **Every grade is logged**: `CardStore._update_card_srs_sync` writes a `review_logs` row (the card as it was
   shown + the grade + the new schedule) in the same transaction as the card update. Nothing reads it yet; it
   is the review history a future FSRS scheduler needs to fit its weights. Any new grading path must keep it.

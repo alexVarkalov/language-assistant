@@ -22,6 +22,11 @@ def to_card(record: CardRecord) -> Card:
         interval_days=record.interval_days,
         repetition=record.repetition,
         next_review_at=record.next_review_at,
+        stability=record.stability,
+        difficulty=record.difficulty,
+        fsrs_state=record.fsrs_state,
+        fsrs_step=record.fsrs_step,
+        last_reviewed_at=record.last_reviewed_at,
     )
 
 

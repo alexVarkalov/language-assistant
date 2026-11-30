@@ -8,6 +8,7 @@ import pytest
 from tests.persistence.fakes import FakeInsert, FakeSession, FakeSessionFactory
 from vocab_bot.persistence.cards import CardStore
 from vocab_bot.persistence.models import ReviewLogRecord
+from vocab_bot.persistence.types import CardSchedule
 
 
 class CardsDb(CardStore):
@@ -172,10 +173,23 @@ def test_update_card_srs_sync_updates_fields_and_logs_the_review() -> None:
 
     when = datetime(2026, 1, 5, 12, 0, tzinfo=UTC) + timedelta(microseconds=7)
     reviewed = datetime(2026, 1, 2, 12, 0, 0, 500, tzinfo=UTC)
-    db._update_card_srs_sync(1, 2, 2.7, 3.0, 2, when, 3, reviewed)
+    schedule = CardSchedule(
+        next_review_at=when,
+        ease_factor=2.7,
+        interval_days=3.0,
+        repetition=2,
+        last_reviewed_at=reviewed,
+        stability=3.2,
+        difficulty=4.5,
+        fsrs_state=2,
+        fsrs_step=None,
+    )
+    db._update_card_srs_sync(1, 2, schedule, 3, reviewed)
 
     assert (record.ease_factor, record.interval_days, record.repetition) == (2.7, 3.0, 2)
     assert record.next_review_at == datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
+    assert (record.stability, record.difficulty, record.fsrs_state, record.fsrs_step) == (3.2, 4.5, 2, None)
+    assert record.last_reviewed_at == datetime(2026, 1, 2, 12, 0, tzinfo=UTC)
     (log,) = session.added
     assert isinstance(log, ReviewLogRecord)
     # The log keeps the card as it was shown, and what the grade made of it.
@@ -190,7 +204,7 @@ def test_update_card_srs_sync_missing_card_logs_nothing() -> None:
     session = FakeSession(scalar_results=[None])
     db = CardsDb(session)
 
-    db._update_card_srs_sync(1, 2, 2.7, 3.0, 2, WHEN, 3, WHEN)
+    db._update_card_srs_sync(1, 2, CardSchedule(WHEN, 2.7, 3.0, 2, WHEN), 3, WHEN)
 
     assert session.added == []
     assert session.committed == 0

@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from vocab_bot.config import Settings
 from vocab_bot.db import Database
 from vocab_bot.repositories import CardRepository, UserRepository
-from vocab_bot.services import ReviewService, UserService
+from vocab_bot.services import ReviewService, UserService, scheduler_from_settings
 from vocab_bot.webapi.deps import ApiError
 from vocab_bot.webapi.routes import me_router, reviews_router
 
@@ -27,6 +27,7 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
             CardRepository(database),
             short_interval_minutes=settings.short_review_interval_minutes,
             native_lang=settings.native_lang,
+            scheduler=scheduler_from_settings(settings),
         )
         yield
 

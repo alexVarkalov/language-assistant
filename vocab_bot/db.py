@@ -53,6 +53,14 @@ class Database(UserStore, PendingStore, CardStore):
                 )
             )
             conn.execute(text("ALTER TABLE cards ADD COLUMN IF NOT EXISTS known_at TIMESTAMP WITH TIME ZONE"))
+            for column, sql_type in (
+                ("stability", "DOUBLE PRECISION"),
+                ("difficulty", "DOUBLE PRECISION"),
+                ("fsrs_state", "INTEGER"),
+                ("fsrs_step", "INTEGER"),
+                ("last_reviewed_at", "TIMESTAMP WITH TIME ZONE"),
+            ):
+                conn.execute(text(f"ALTER TABLE cards ADD COLUMN IF NOT EXISTS {column} {sql_type}"))
             _widen_telegram_id_columns(conn)
 
 

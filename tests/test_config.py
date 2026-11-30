@@ -133,3 +133,50 @@ def test_settings_from_env_rejects_native_lang_outside_the_pair(monkeypatch: pyt
 
     with pytest.raises(ValueError, match="NATIVE_LANG"):
         Settings.from_env()
+
+
+def _minimal_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BOT_TOKEN", "token")
+    monkeypatch.setenv("DEEPL_API_KEY", "deepl-key")
+    for name in ("SCHEDULER", "DESIRED_RETENTION", "MAX_INTERVAL_DAYS", "FSRS_PARAMETERS"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_scheduler_defaults_to_sm2(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+
+    settings = Settings.from_env()
+
+    assert (settings.scheduler, settings.desired_retention, settings.max_interval_days) == ("sm2", 0.9, 365)
+    assert settings.fsrs_parameters is None
+
+
+def test_scheduler_reads_fsrs_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.setenv("SCHEDULER", " FSRS ")
+    monkeypatch.setenv("DESIRED_RETENTION", "0.85")
+    monkeypatch.setenv("MAX_INTERVAL_DAYS", "180")
+    monkeypatch.setenv("FSRS_PARAMETERS", "0.2, 1.3,2.3")
+
+    settings = Settings.from_env()
+
+    assert (settings.scheduler, settings.desired_retention, settings.max_interval_days) == ("fsrs", 0.85, 180)
+    assert settings.fsrs_parameters == (0.2, 1.3, 2.3)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("SCHEDULER", "anki", "SCHEDULER"),
+        ("DESIRED_RETENTION", "90", "DESIRED_RETENTION"),
+        ("DESIRED_RETENTION", "high", "DESIRED_RETENTION"),
+        ("FSRS_PARAMETERS", "0.2,x", "FSRS_PARAMETERS"),
+    ],
+)
+def test_scheduler_settings_reject_typos(monkeypatch: pytest.MonkeyPatch, name: str, value: str, message: str) -> None:
+    # A typo here would silently change how every card is scheduled, so it stops startup instead.
+    _minimal_env(monkeypatch)
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match=message):
+        Settings.from_env()

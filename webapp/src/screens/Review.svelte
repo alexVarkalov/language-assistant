@@ -117,6 +117,7 @@
   <GradeBar
     {locale}
     enabled={review.phase === "answer"}
+    previews={card.previews}
     knownEnabled={review.phase === "prompt" || review.phase === "answer"}
     ongrade={onGrade}
     onknown={onKnown}

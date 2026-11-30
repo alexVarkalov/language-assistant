@@ -70,6 +70,12 @@ class CardRecord(Base):
     # Set when the user says they already know the word ("I know it" in the Mini App): the card is kept,
     # so saving the word again cannot bring it back, but it never comes up for review. NULL = learning.
     known_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # FSRS memory state, see `Card` / vocab_bot/scheduling.py. NULL until the first FSRS review.
+    stability: Mapped[float | None] = mapped_column(Float, nullable=True)
+    difficulty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fsrs_state: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fsrs_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ReviewLogRecord(Base):

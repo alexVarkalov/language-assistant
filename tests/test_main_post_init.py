@@ -23,6 +23,7 @@ import json
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import fsrs
 import httpx
 import pytest
 import pytest_asyncio
@@ -156,23 +157,42 @@ async def test_post_init_configures_the_review_service_from_settings(application
     # Private attributes, but a constructor argument that never arrives is invisible from the outside:
     # the service keeps working and simply reviews every card in a random direction.
     assert review_service._native_lang == _settings().native_lang
-    assert review_service._short_interval_minutes == _settings().short_review_interval_minutes
+    assert review_service._scheduler.config == ("sm2", _settings().short_review_interval_minutes)
 
 
 @pytest.mark.asyncio
-async def test_both_entry_points_configure_the_review_service_identically(application: Application) -> None:
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {},
+        {
+            "scheduler": "fsrs",
+            "desired_retention": 0.85,
+            "max_interval_days": 200,
+            "fsrs_parameters": tuple(fsrs.Scheduler().parameters),
+        },
+    ],
+)
+async def test_both_entry_points_configure_the_review_service_identically(overrides: dict) -> None:
     """The bot and the Mini App API build their own ReviewService from the same Settings.
 
     Nothing links the two constructions, so a new argument added to one is silently missing from the
-    other and the same card is then asked in different directions depending on where it is reviewed.
+    other and the same card is then asked in different directions — or scheduled by a different
+    algorithm — depending on where it is reviewed.
     """
-    api = create_app(_settings(), db=AsyncMock())
+    settings = dataclasses.replace(_settings(), **overrides)
+    api = create_app(settings, db=AsyncMock())
     async with api.router.lifespan_context(api):
         from_api = api.state.review_service
 
-    from_bot = application.bot_data["review_service"]
-    assert from_api._native_lang == from_bot._native_lang
-    assert from_api._short_interval_minutes == from_bot._short_interval_minutes
+    bot = await _build_application(settings)
+    try:
+        from_bot = bot.bot_data["review_service"]
+        assert from_api._native_lang == from_bot._native_lang
+        assert from_api._scheduler.config == from_bot._scheduler.config
+        assert from_bot._scheduler.config[0] == settings.scheduler
+    finally:
+        await bot.bot_data["http_client"].aclose()
 
 
 @pytest.mark.asyncio

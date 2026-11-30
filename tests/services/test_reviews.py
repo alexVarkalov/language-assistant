@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import random
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
-from vocab_bot.persistence import Card
+from vocab_bot.persistence import Card, CardSchedule
+from vocab_bot.scheduling import FsrsScheduler, Sm2Scheduler
 from vocab_bot.services.reviews import (
     ReviewService,
     build_due_card,
     direction_for_card,
     pick_direction,
     review_stage,
+    scheduler_from_settings,
 )
 
 
@@ -59,7 +62,8 @@ async def test_apply_grade_updates_repo_and_returns_result() -> None:
     kwargs = repo.update_srs.await_args.kwargs
     # The grade and its time go down with the new schedule, for the review log.
     assert kwargs["quality"] == 5
-    assert before <= kwargs["reviewed_at"] < kwargs["next_review_at"]
+    assert before <= kwargs["reviewed_at"] == kwargs["schedule"].last_reviewed_at
+    assert kwargs["schedule"].next_review_at > kwargs["reviewed_at"]
 
 
 @pytest.mark.asyncio
@@ -260,3 +264,47 @@ async def test_mark_known_reports_a_missing_card() -> None:
     repo.set_known.return_value = False
 
     assert await ReviewService(repo).mark_known(card_id=10, user_id=123) is False
+
+
+class _StubScheduler:
+    config = ("stub",)
+
+    def __init__(self, previews: dict[int, datetime]) -> None:
+        self.previews = previews
+        self.reviewed: list[tuple[int, int]] = []
+
+    def review(self, card: Card, quality: int, now: datetime) -> CardSchedule:
+        self.reviewed.append((card.id, quality))
+        return CardSchedule(now, 2.5, 1.0, card.repetition + 1, now)
+
+    def preview(self, card: Card, now: datetime) -> dict[int, datetime]:
+        return self.previews
+
+
+@pytest.mark.asyncio
+async def test_the_injected_scheduler_grades_and_previews() -> None:
+    previews = {0: datetime(2026, 1, 1, tzinfo=UTC)}
+    scheduler = _StubScheduler(previews)
+    repo = AsyncMock()
+    repo.get.return_value = _card()
+    repo.list_due_for_user.return_value = [_card()]
+    service = ReviewService(repo, scheduler=scheduler)
+
+    await service.apply_grade(card_id=10, user_id=123, quality=2)
+    due = await service.list_due_cards_for_user(user_id=123)
+
+    assert scheduler.reviewed == [(10, 2)]
+    assert due[0].previews == previews
+
+
+@pytest.mark.parametrize(("name", "expected"), [("sm2", Sm2Scheduler), ("fsrs", FsrsScheduler)])
+def test_scheduler_from_settings(name: str, expected: type) -> None:
+    settings = SimpleNamespace(
+        scheduler=name,
+        desired_retention=0.9,
+        fsrs_parameters=None,
+        short_review_interval_minutes=10,
+        max_interval_days=365,
+    )
+
+    assert isinstance(scheduler_from_settings(settings), expected)  # type: ignore[arg-type]

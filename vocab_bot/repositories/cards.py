@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from vocab_bot.db import Database
-from vocab_bot.persistence import Card
+from vocab_bot.persistence import Card, CardSchedule
 
 
 class CardRepository:
@@ -76,25 +76,9 @@ class CardRepository:
         return await self._db.set_card_known(card_id, user_id, known_at)
 
     async def update_srs(
-        self,
-        *,
-        card_id: int,
-        user_id: int,
-        ease_factor: float,
-        interval_days: float,
-        repetition: int,
-        next_review_at: datetime,
-        quality: int,
-        reviewed_at: datetime,
+        self, *, card_id: int, user_id: int, schedule: CardSchedule, quality: int, reviewed_at: datetime
     ) -> None:
         """Apply a graded review; the store logs it to review_logs in the same transaction."""
         await self._db.update_card_srs(
-            card_id=card_id,
-            user_id=user_id,
-            ease_factor=ease_factor,
-            interval_days=interval_days,
-            repetition=repetition,
-            next_review_at=next_review_at,
-            quality=quality,
-            reviewed_at=reviewed_at,
+            card_id=card_id, user_id=user_id, schedule=schedule, quality=quality, reviewed_at=reviewed_at
         )

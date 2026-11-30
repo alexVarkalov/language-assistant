@@ -14,6 +14,7 @@ from vocab_bot.services.reviews import (
     direction_for_card,
     pick_direction,
     review_stage,
+    scheduler_from_settings,
 )
 from vocab_bot.services.translation import TranslationService
 from vocab_bot.services.users import UserService, user_has_access, user_zone
@@ -34,6 +35,7 @@ __all__ = [
     "pick_direction",
     "reminder_hours",
     "review_stage",
+    "scheduler_from_settings",
     "should_notify",
     "user_has_access",
     "user_zone",

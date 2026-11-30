@@ -1,6 +1,7 @@
 export type Locale = "en" | "ru";
 export type Direction = "source" | "target";
-export type Quality = 0 | 3 | 5;
+// Again / Hard / Good / Easy, on the SM-2 scale the API has always used.
+export type Quality = 0 | 2 | 3 | 5;
 
 export interface LangPair {
   source: string;
@@ -26,6 +27,9 @@ export interface QueueCard {
   repetition: number;
   interval_days: number;
   next_review_at: string;
+  // When each grade would bring the card back, keyed by quality ("0" | "2" | "3" | "5"), ISO UTC.
+  // Optional: a server older than the app does not send it.
+  previews?: Partial<Record<`${Quality}`, string>>;
 }
 
 export interface QueueResponse {

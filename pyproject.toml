@@ -8,6 +8,7 @@ dependencies = [
     "httpx>=0.27,<1",
     "sqlalchemy",
     "psycopg",
+    "fsrs>=6",
 ]
 
 [project.optional-dependencies]

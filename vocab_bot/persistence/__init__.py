@@ -3,7 +3,8 @@ from vocab_bot.persistence.types import (
     REMINDER_OPTIONS,
     BotUser,
     Card,
+    CardSchedule,
     PendingTranslation,
 )
 
-__all__ = ["DEFAULT_REMINDERS_PER_DAY", "REMINDER_OPTIONS", "BotUser", "Card", "PendingTranslation"]
+__all__ = ["DEFAULT_REMINDERS_PER_DAY", "REMINDER_OPTIONS", "BotUser", "Card", "CardSchedule", "PendingTranslation"]
