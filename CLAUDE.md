@@ -25,8 +25,8 @@ for the owner and people they allow. It signs in with a one-time code from the b
 `Authorization: Bearer <token>` instead of `tma <initData>` (`services/app_auth.py`, tables `login_codes` /
 `app_sessions`; details in `docs/miniapp/api.md`). The account is the same Telegram user, so access control,
 cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
-working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped, translate/wordbank/settings
-screens next): `docs/miniapp/README.md` § "Installed app".
+working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped; phase 2 — Add tab with
+translate + save, `webapi/routes/translations.py` — done; wordbank/settings screens next): `docs/miniapp/README.md` § "Installed app".
 
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.

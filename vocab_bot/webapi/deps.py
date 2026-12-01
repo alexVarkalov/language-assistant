@@ -4,11 +4,12 @@ import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, Request
 
 from vocab_bot.config import Settings
 from vocab_bot.persistence import BotUser
-from vocab_bot.services import AppAuthService, ReviewService, UserService, user_has_access
+from vocab_bot.services import AppAuthService, ReviewService, TranslationService, UserService, user_has_access
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.webapi.auth import InitDataError, parse_and_validate_init_data
 
@@ -42,6 +43,14 @@ def get_app_auth_service(request: Request) -> AppAuthService:
 
 def get_review_service(request: Request) -> ReviewService:
     return request.app.state.review_service
+
+
+def get_translation_service(request: Request) -> TranslationService:
+    return request.app.state.translation_service
+
+
+def get_http_client(request: Request) -> httpx.AsyncClient:
+    return request.app.state.http_client
 
 
 def get_speech_service(request: Request) -> SpeechService | None:
@@ -107,3 +116,5 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
 AppAuthServiceDep = Annotated[AppAuthService, Depends(get_app_auth_service)]
 SpeechServiceDep = Annotated[SpeechService | None, Depends(get_speech_service)]
+TranslationServiceDep = Annotated[TranslationService, Depends(get_translation_service)]
+HttpClientDep = Annotated[httpx.AsyncClient, Depends(get_http_client)]

@@ -42,6 +42,23 @@ describe("createApi", () => {
     expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
   });
 
+  it("posts text to translate and saves a chosen option", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { id: "a b" }));
+    const api = createApi(bearerAuth("tok"), fetchImpl);
+
+    await api.translate("dom");
+    await api.saveTranslation("a b", 1);
+
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/translations");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe('{"text":"dom"}');
+    const [saveUrl, saveInit] = fetchImpl.mock.calls[1]!;
+    expect(saveUrl).toBe("/api/translations/a%20b/save");
+    expect(saveInit?.body).toBe('{"option_index":1}');
+    expect(new Headers(saveInit?.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
   it("sends Hard as quality 2", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
     const api = createApi(tmaAuth("x"), fetchImpl);

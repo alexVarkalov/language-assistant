@@ -34,6 +34,10 @@ BATCH = 30
 MAX_RU = 3
 MAX_EXAMPLE_CHARS = 140
 TOPIC_NUMBER_BASE = {"A1": 10001, "A2": 20001, "B1": 30001}  # far from the topic dictionary's 1..N
+# Russian sides fixed by hand, by word ref: applied before disambiguation, so they win over its numbered fallback.
+RU_OVERRIDES = {
+    "goethe:Verzeihung": "прошу прощения",  # collided with die Entschuldigung ("извините; простите")
+}
 
 
 def foreign_side(record: dict) -> str:
@@ -137,6 +141,8 @@ def export(records: list[dict], resolve: Resolver | None = None) -> dict:
                 number += 1
             sections.append({"title": f"{title} ({len(words)})", "topics": topics})
         books.append({"title": f"Goethe {level}", "sections": sections})
+    for word in (w for book in books for section in book["sections"] for t in section["topics"] for w in t["words"]):
+        word["ru"] = RU_OVERRIDES.get(word["ref"], word["ru"])
     if resolve is not None:
         words = [w for book in books for section in book["sections"] for t in section["topics"] for w in t["words"]]
         changed = make_unique(words, resolve)

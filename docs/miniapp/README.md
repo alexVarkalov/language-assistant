@@ -46,7 +46,10 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
   (`GET /api/manifest.webmanifest`) names the app "Vocab DE" etc. No multi-pair backend.
 - **Frontend rule**: `App.svelte` boots in Telegram mode when `initData` is non-empty, otherwise in installed
   mode (token in `localStorage` via `lib/session.ts`, `Login` screen, Refresh/Sign out on `Done`, queue
-  reloaded on `visibilitychange`). Every new screen must work in both modes; `createApi()` takes the full
+  reloaded on `visibilitychange`). Signed-in screens sit under a bottom tab bar (`App.svelte`); the tab panes
+  stay mounted and are only hidden, so a review in progress or a typed word survives a switch, and the queue
+  is reloaded *quietly* (`loadQueue(true)`, no loading screen) when coming back to an "all done" Review tab.
+  Every new screen must work in both modes; `createApi()` takes the full
   `Authorization` value (`tmaAuth()` / `bearerAuth()`), so API calls are mode-agnostic.
 - **No service worker** on purpose: the Mini App is served from the same origin, and a cached shell could keep
   stale builds alive inside Telegram. Revisit only together with a cache-busting strategy.
@@ -54,7 +57,7 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 | Phase | Scope | State |
 |---|---|---|
 | 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
-| 2 | Translate + save in the app: `POST /api/translate`, `POST /api/cards` (through `canonical_sides` + `upsert`, like the chat), translate screen, bottom navigation | Planned |
+| 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
 | 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics), `POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (reminders per day, timezone) | Planned |
 | 4 | Optional Web Push (VAPID, `pywebpush`, subscriptions table, `DueNotificationService` picks the channel); iOS 16.4+ only for installed apps | Optional |
 

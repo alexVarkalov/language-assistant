@@ -76,4 +76,6 @@ def app(settings: Settings) -> FastAPI:
     application.state.user_service = AsyncMock()
     application.state.review_service = AsyncMock()
     application.state.app_auth_service = AsyncMock()
+    application.state.translation_service = AsyncMock()
+    application.state.http_client = object()
     return application

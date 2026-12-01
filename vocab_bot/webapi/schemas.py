@@ -135,3 +135,33 @@ class GradeResponse(BaseModel):
             ease_factor=result.ease_factor,
             repetition=result.repetition,
         )
+
+
+class TranslateRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
+
+
+class TranslationResponse(BaseModel):
+    """A translation waiting to be saved: `id` is the pending translation, `options` the DeepL variants."""
+
+    id: str
+    source_text: str
+    source_lang: str
+    target_lang: str
+    options: list[str]
+
+
+class SaveTranslationRequest(BaseModel):
+    option_index: int = Field(default=0, ge=0, le=50)
+
+
+class SavedCardResponse(BaseModel):
+    source_text: str
+    target_text: str
+    source_lang: str
+    target_lang: str
+    first_review_at: datetime
+
+    @field_serializer("first_review_at")
+    def _serialize_first_review_at(self, value: datetime) -> str:
+        return _iso_utc(value)

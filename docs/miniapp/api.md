@@ -155,6 +155,22 @@ The app fetches it with the usual `Authorization` header and plays it from a `bl
 `media-src 'self' blob:` in the CSP). Errors: `404 speech_disabled`, `404 card_not_found` (also when the
 side has nothing speakable), `503 speech_unavailable` (provider down and nothing cached).
 
+### `POST /api/translations`
+
+Body `{ "text": "dom" }` (1–500 characters, trimmed) → `{ "id", "source_text", "source_lang", "target_lang",
+"options": [...] }`. Same flow as a chat message: the direction is detected from the script
+(`lang_detect.resolve_direction`), DeepL's variants are stored as a pending translation, and `id` names it.
+Errors: `422 empty_text` / `validation_error`, `502 translation_failed` (DeepL error or unreachable; `message`
+says why). A translation that is never saved stays pending, like an ignored chat reply.
+
+### `POST /api/translations/{id}/save`
+
+Body `{ "option_index": 1 }` (default 0) → `{ "source_text", "target_text", "source_lang", "target_lang",
+"first_review_at" }` (ISO UTC). Saves through `TranslationService.save_pending_as_card`, so the card goes through
+`canonical_sides` + `upsert` exactly as the chat's Save button (an existing card for the word gets the new
+translation merged in). The pending translation is consumed. Errors: `404 translation_not_found` (already saved
+or unknown).
+
 ### `POST /api/auth/login` (no auth)
 
 Body `{ "code": "123456" }` (spaces and dashes ignored) → `{ "token": "..." }`. Errors: `401 invalid_code`,
@@ -182,4 +198,3 @@ None for now; paths are `/api/...` without a version segment. If a breaking chan
 | `GET /api/stats` | 2 — counts by state, due-per-day histogram, streak |
 | `GET /api/cards`, `DELETE /api/cards/{id}` | 3 — browse/search/delete |
 | `GET /api/wordbank/...`, `POST /api/wordbank/topics/{n}/add` | 4 — only on deployments with `WORDBANK_PATH` |
-| `POST /api/translate`, `POST /api/pending/{id}/save` | later — in-app translation |

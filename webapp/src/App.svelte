@@ -6,12 +6,14 @@
   import { browserLocale, clearToken, loadToken, saveToken } from "./lib/session";
   import { getWebApp } from "./lib/telegram";
   import type { Locale, Me, QueueResponse } from "./lib/types";
+  import Add from "./screens/Add.svelte";
   import Blocked from "./screens/Blocked.svelte";
   import Done from "./screens/Done.svelte";
   import Login from "./screens/Login.svelte";
   import Review from "./screens/Review.svelte";
 
   type Screen = "loading" | "login" | "blocked" | "error" | "review" | "done";
+  type Tab = "review" | "add";
 
   let screen = $state<Screen>("loading");
   let locale = $state<Locale>("en");
@@ -23,6 +25,8 @@
   let lastNextReviewAt = $state<string | null>(null);
   // Opened inside Telegram (signed initData) or as the installed app (a session token from /login).
   let installed = $state(false);
+  // Both tabs stay mounted (hidden, not destroyed), so a half-done review or a typed word survives a switch.
+  let tab = $state<Tab>("review");
 
   const firstCardId = (() => {
     const raw = new URLSearchParams(window.location.search).get("card");
@@ -50,9 +54,11 @@
     await loadQueue();
   }
 
-  async function loadQueue(): Promise<void> {
+  // `quiet` keeps the current screen while loading (no full-screen spinner) and ignores failures: used to
+  // pick up newly due cards on the "all done" screen without throwing away the Add tab.
+  async function loadQueue(quiet = false): Promise<void> {
     if (api === null) return;
-    screen = "loading";
+    if (!quiet) screen = "loading";
     try {
       me = await api.me();
       locale = me.locale;
@@ -68,6 +74,7 @@
         signedOut();
         return;
       }
+      if (quiet) return;
       errorMessage = error instanceof Error ? error.message : String(error);
       screen = "error";
     }
@@ -84,6 +91,7 @@
     api = null;
     me = null;
     queue = null;
+    tab = "review";
     screen = "login";
   }
 
@@ -102,11 +110,16 @@
     screen = "done";
   }
 
+  function selectTab(next: Tab): void {
+    if (next === "review" && tab !== "review" && screen === "done") void loadQueue(true);
+    tab = next;
+  }
+
   onMount(() => {
     void boot();
     // A home-screen app is resumed rather than reopened, so "all done" from yesterday would linger.
     const onVisible = (): void => {
-      if (installed && document.visibilityState === "visible" && screen === "done") void loadQueue();
+      if (installed && document.visibilityState === "visible" && screen === "done") void loadQueue(true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -125,17 +138,77 @@
     <p class="hint">{errorMessage}</p>
     <button onclick={() => void loadQueue()}>{t(locale, "retry")}</button>
   </div>
-{:else if screen === "review" && api !== null && queue !== null && me !== null}
-  <Review {api} {locale} cards={queue.cards} totalDue={queue.total_due} ondone={handleDone} />
-{:else if me !== null}
-  <Done
-    {locale}
-    timezone={me.timezone}
-    graded={gradedCount}
-    nextReviewAt={lastNextReviewAt}
-    canLoadMore={queue !== null && queue.total_due > queue.cards.length}
-    onloadmore={() => void loadQueue()}
-    onrefresh={installed ? () => void loadQueue() : undefined}
-    onlogout={installed ? () => void logout() : undefined}
-  />
+{:else if me !== null && api !== null}
+  <div class="pane" class:hidden={tab !== "review"}>
+    {#if screen === "review" && queue !== null}
+      <Review {api} {locale} cards={queue.cards} totalDue={queue.total_due} ondone={handleDone} />
+    {:else}
+      <Done
+        {locale}
+        timezone={me.timezone}
+        graded={gradedCount}
+        nextReviewAt={lastNextReviewAt}
+        canLoadMore={queue !== null && queue.total_due > queue.cards.length}
+        onloadmore={() => void loadQueue()}
+        onrefresh={installed ? () => void loadQueue() : undefined}
+        onlogout={installed ? () => void logout() : undefined}
+      />
+    {/if}
+  </div>
+  <div class="pane" class:hidden={tab !== "add"}>
+    <Add {api} {locale} langPair={me.lang_pair} onauthlost={installed ? signedOut : undefined} />
+  </div>
+  <nav class="tabbar">
+    <button class:active={tab === "review"} aria-current={tab === "review" ? "page" : undefined} onclick={() => selectTab("review")}>
+      <span aria-hidden="true">🗂</span>
+      {t(locale, "tab_review")}
+    </button>
+    <button class:active={tab === "add"} aria-current={tab === "add" ? "page" : undefined} onclick={() => selectTab("add")}>
+      <span aria-hidden="true">＋</span>
+      {t(locale, "tab_add")}
+    </button>
+  </nav>
 {/if}
+
+<style>
+  .pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pane.hidden {
+    display: none;
+  }
+
+  /* Sits at the bottom of #app's column, edge to edge, over the home-indicator inset. */
+  .tabbar {
+    display: flex;
+    margin: 12px -16px calc(-16px - env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--bg-secondary);
+    background: var(--bg);
+  }
+
+  .tabbar button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 8px 0 10px;
+    border-radius: 0;
+    background: none;
+    color: var(--hint);
+    font-size: 12px;
+  }
+
+  .tabbar button span {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .tabbar button.active {
+    color: var(--button);
+  }
+</style>

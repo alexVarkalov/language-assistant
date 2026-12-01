@@ -37,6 +37,11 @@ async def test_lifespan_builds_services_from_injected_db() -> None:
         assert app.state.db is db
         assert app.state.user_service is not None
         assert app.state.review_service is not None
+        assert app.state.translation_service is not None
+        client = app.state.http_client
+        assert not client.is_closed
+
+    assert client.is_closed
 
     db.init.assert_awaited_once()
 

@@ -65,6 +65,23 @@ export interface LoginResponse {
   token: string;
 }
 
+// A translation waiting to be saved (POST /api/translations); `id` is passed back to save an option.
+export interface Translation {
+  id: string;
+  source_text: string;
+  source_lang: string;
+  target_lang: string;
+  options: string[];
+}
+
+export interface SavedCard {
+  source_text: string;
+  target_text: string;
+  source_lang: string;
+  target_lang: string;
+  first_review_at: string;
+}
+
 export interface ErrorBody {
   error: string;
   message: string;

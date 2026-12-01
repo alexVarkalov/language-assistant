@@ -1,4 +1,14 @@
-import type { ErrorBody, GradeResponse, KnownResponse, LoginResponse, Me, Quality, QueueResponse } from "./types";
+import type {
+  ErrorBody,
+  GradeResponse,
+  KnownResponse,
+  LoginResponse,
+  Me,
+  Quality,
+  QueueResponse,
+  SavedCard,
+  Translation,
+} from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +30,8 @@ export interface Api {
   markKnown(cardId: number): Promise<KnownResponse>;
   unmarkKnown(cardId: number): Promise<KnownResponse>;
   audio(cardId: number): Promise<Blob>;
+  translate(text: string): Promise<Translation>;
+  saveTranslation(translationId: string, optionIndex: number): Promise<SavedCard>;
   logout(): Promise<void>;
 }
 
@@ -104,6 +116,16 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
     unmarkKnown: (cardId) =>
       request<KnownResponse>(fetchImpl, authorization, `/api/reviews/${cardId}/known`, { method: "DELETE" }),
     audio: (cardId) => requestBlob(fetchImpl, authorization, `/api/reviews/${cardId}/audio`),
+    translate: (text) =>
+      request<Translation>(fetchImpl, authorization, "/api/translations", {
+        method: "POST",
+        body: JSON.stringify({ text }),
+      }),
+    saveTranslation: (translationId, optionIndex) =>
+      request<SavedCard>(fetchImpl, authorization, `/api/translations/${encodeURIComponent(translationId)}/save`, {
+        method: "POST",
+        body: JSON.stringify({ option_index: optionIndex }),
+      }),
     logout: async () => {
       await send(fetchImpl, authorization, "/api/auth/logout", { method: "POST" });
     },

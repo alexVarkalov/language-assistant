@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -11,12 +12,18 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vocab_bot.config import Settings
 from vocab_bot.db import Database
-from vocab_bot.repositories import AppAuthRepository, CardRepository, UserRepository
-from vocab_bot.services import AppAuthService, ReviewService, UserService, scheduler_from_settings
+from vocab_bot.repositories import AppAuthRepository, CardRepository, PendingRepository, UserRepository
+from vocab_bot.services import (
+    AppAuthService,
+    ReviewService,
+    TranslationService,
+    UserService,
+    scheduler_from_settings,
+)
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.speech import build_synthesizer
 from vocab_bot.webapi.deps import ApiError
-from vocab_bot.webapi.routes import auth_router, manifest_router, me_router, reviews_router
+from vocab_bot.webapi.routes import auth_router, manifest_router, me_router, reviews_router, translations_router
 
 
 def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
@@ -44,7 +51,14 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
             if synthesizer is not None
             else None
         )
-        yield
+        app.state.translation_service = TranslationService(
+            settings, PendingRepository(database), CardRepository(database)
+        )
+        app.state.http_client = httpx.AsyncClient()
+        try:
+            yield
+        finally:
+            await app.state.http_client.aclose()
 
     app = FastAPI(
         title="vocab_bot Mini App API",
@@ -78,4 +92,5 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
     app.include_router(manifest_router, prefix="/api")
     app.include_router(me_router, prefix="/api")
     app.include_router(reviews_router, prefix="/api")
+    app.include_router(translations_router, prefix="/api")
     return app
