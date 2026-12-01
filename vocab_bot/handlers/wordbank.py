@@ -189,5 +189,7 @@ async def on_wordbank_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         )
         if result.enriched:
             text += t(locale, "wordbank_added_enriched", enriched=result.enriched)
+        if result.folded:
+            text += t(locale, "wordbank_added_folded", folded=result.folded)
         await query.edit_message_text(text)
         return

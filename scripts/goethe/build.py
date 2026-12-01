@@ -28,7 +28,7 @@ from scripts.goethe.grammar import Grammar, parse_headword
 from scripts.goethe.kaikki import GENDER_ARTICLE, load_subset
 from scripts.goethe.parse import PDF_FILES, RawSense, normalize, parse_alphabetical, verbatim, zone_text
 from scripts.goethe.topics import TOPICS
-from scripts.goethe.translate import BudgetExceededError, DeeplCache, LlmClient
+from scripts.goethe.translate import BudgetExceededError, DeeplCache, LlmClient, load_env
 from scripts.goethe.wortgruppen import parse_wortgruppen
 
 DATA = Path("data/goethe")
@@ -515,15 +515,6 @@ def write_report(words: dict[str, Word], records: list[dict], out: Path, sample_
     return text
 
 
-def _load_env() -> None:
-    env = Path(".env")
-    if env.exists():
-        for line in env.read_text().splitlines():
-            if "=" in line and not line.lstrip().startswith("#"):
-                name, _, value = line.partition("=")
-                os.environ.setdefault(name.strip(), value.strip())
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sample", type=int, help="only N random lemmas (a pilot)")
@@ -532,7 +523,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--batch", action="store_true", help="OpenRouter Batch API: ~half price, slower")
     args = parser.parse_args()
-    _load_env()
+    load_env()
 
     words = collect()
     print(f"parsed: {len(words)} lemmas, {sum(len(w.sources) for w in words.values())} appearances")

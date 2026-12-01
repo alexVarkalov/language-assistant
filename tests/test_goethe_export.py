@@ -67,3 +67,24 @@ def test_export_groups_words_into_books_themes_and_batches() -> None:
     (aber,) = b1["sections"][0]["topics"][0]["words"]
     assert aber["ref"] == "goethe:aber"
     assert aber["details"]["example"] == "Ein Apfel, bitte."
+
+
+def test_make_unique_rewrites_colliding_russian_sides() -> None:
+    from scripts.goethe.disambiguate import make_unique
+
+    words = [
+        {"ru": "дедушка", "foreign": "der Großvater", "ref": "goethe:Großvater", "details": {}},
+        {"ru": "дедушка", "foreign": "der Opa", "ref": "goethe:Opa", "details": {}},
+        {"ru": "рука", "foreign": "die Hand", "ref": "goethe:Hand", "details": {}},
+        {"ru": "рука", "foreign": "der Arm", "ref": "goethe:Arm", "details": {}},
+        {"ru": "дом", "foreign": "das Haus", "ref": "goethe:Haus", "details": {}},
+    ]
+    answers = {
+        "дедушка": {"goethe:Großvater": "дедушка", "goethe:Opa": "дедушка (разг.)"},
+        "рука": {"goethe:Hand": "Hand", "goethe:Arm": "рука"},  # unusable: Latin letters
+    }
+
+    changed = make_unique(words, lambda shared, group: answers[shared])
+
+    assert [w["ru"] for w in words] == ["дедушка", "дедушка (разг.)", "рука", "рука (2)", "дом"]
+    assert changed == 2

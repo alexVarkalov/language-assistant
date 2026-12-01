@@ -4,6 +4,9 @@ one card per word, grouped into books "Goethe A1/A2/B1" → themes → batches o
 
     uv run python -m scripts.goethe.export_wordbank [--out data/ru_de_goethe.json]
 
+Two German words with the same Russian side would share one card (cards are keyed by the Russian
+side), so colliding Russian sides are made unique by an LLM first (disambiguate.py; cached).
+
 Then deploy the file next to the RU-DE bot's topic dictionary (scp, like the other wordbank JSON: it is
 derived from copyrighted lists and stays out of git) and list both in WORDBANK_PATH:
 
@@ -23,6 +26,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from scripts.goethe.disambiguate import Resolver, collisions, llm_resolver, make_unique
 from scripts.goethe.topics import TOPICS
 
 LEVELS = ("A1", "A2", "B1")
@@ -98,7 +102,8 @@ def word_entry(senses: list[dict]) -> dict:
     }
 
 
-def export(records: list[dict]) -> dict:
+def export(records: list[dict], resolve: Resolver | None = None) -> dict:
+    """`resolve` makes colliding Russian sides unique (see disambiguate.py); None leaves them as they are."""
     by_word: dict[str, list[dict]] = defaultdict(list)
     for record in records:
         by_word[record["id"].rsplit(":", 1)[0]].append(record)
@@ -132,6 +137,10 @@ def export(records: list[dict]) -> dict:
                 number += 1
             sections.append({"title": f"{title} ({len(words)})", "topics": topics})
         books.append({"title": f"Goethe {level}", "sections": sections})
+    if resolve is not None:
+        words = [w for book in books for section in book["sections"] for t in section["topics"] for w in t["words"]]
+        changed = make_unique(words, resolve)
+        print(f"made {changed} Russian sides unique; {len(collisions(words))} collisions left")
     return {"books": books}
 
 
@@ -139,9 +148,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--src", default="data/goethe/goethe.jsonl")
     parser.add_argument("--out", default="data/ru_de_goethe.json")
+    parser.add_argument("--no-llm", action="store_true", help="leave colliding Russian sides as they are")
     args = parser.parse_args()
     records = [json.loads(line) for line in Path(args.src).read_text().splitlines() if line.strip()]
-    data = export(records)
+    resolve = None
+    if not args.no_llm:
+        from scripts.goethe.translate import LlmClient, load_env  # noqa: PLC0415 — only when the LLM is used
+
+        load_env()
+        resolve = llm_resolver(LlmClient())
+    data = export(records, resolve)
     Path(args.out).write_text(json.dumps(data, ensure_ascii=False, indent=1))
     for book in data["books"]:
         words = sum(len(t["words"]) for s in book["sections"] for t in s["topics"])

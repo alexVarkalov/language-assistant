@@ -18,6 +18,9 @@ class WordbankAddResult:
     # Words the user already had as a card: the card got the word's details (grammar, example) instead of a
     # duplicate. Counted in `skipped` too, since nothing new was added for them.
     enriched: int = 0
+    # Words whose Russian side is already another card's (cards are keyed by it): the word was added to that
+    # card as a further accepted answer ("магазин": der Laden; das Geschäft). Also counted in `skipped`.
+    folded: int = 0
 
 
 class WordbankService:
@@ -68,7 +71,7 @@ class WordbankService:
             else {}
         )
         first_review = datetime.now(tz=UTC) + timedelta(minutes=self._settings.short_review_interval_minutes)
-        added = enriched = 0
+        added = enriched = folded = 0
         handled: set[str] = set()  # words already dealt with in this topic
         for word, source_text, target_text in pairs:
             details = word.details.to_json() if word.details else None
@@ -109,7 +112,27 @@ class WordbankService:
             )
             if inserted:
                 added += 1
+            elif details:
+                # The Russian side belongs to a card for another foreign word (e.g. from the topic
+                # dictionary). Rather than losing this word, add it to that card as a further accepted answer,
+                # as a chat save does; the card keeps its schedule (upsert only merges translations).
+                await self._card_repo.upsert(
+                    user_id=user_id,
+                    source_lang=sides.source_lang,
+                    target_lang=sides.target_lang,
+                    source_text=sides.source_text,
+                    target_text=sides.target_text,
+                    ease_factor=2.5,
+                    interval_days=0.0,
+                    repetition=0,
+                    next_review_at=first_review,
+                )
+                folded += 1
 
         return WordbankAddResult(
-            topic_title=topic.title, added=added, skipped=len(topic.words) - added, enriched=enriched
+            topic_title=topic.title,
+            added=added,
+            skipped=len(topic.words) - added,
+            enriched=enriched,
+            folded=folded,
         )

@@ -248,3 +248,31 @@ async def test_plain_wordbank_topics_skip_the_card_lookup() -> None:
     repo.list_for_user.assert_not_awaited()
     repo.set_details.assert_not_awaited()
     assert repo.insert_if_missing.await_args_list[0].kwargs["details"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_word_whose_russian_side_is_taken_is_added_to_that_card_as_another_answer() -> None:
+    repo = AsyncMock()
+    repo.list_for_user.return_value = []
+    repo.insert_if_missing.side_effect = [False, True]  # "яблоко" is already the key of another card
+    service = WordbankService(_goethe_sections(), repo, _settings("RU", "DE", native_lang="RU"))
+
+    result = await service.add_topic_words(user_id=1, topic_number=10001)
+
+    assert result is not None
+    assert (result.added, result.folded, result.skipped) == (1, 1, 2)
+    (upsert,) = repo.upsert.await_args_list
+    assert (upsert.kwargs["source_text"], upsert.kwargs["target_text"]) == ("яблоко", "der Apfel")
+
+
+@pytest.mark.asyncio
+async def test_plain_wordbank_words_with_a_taken_russian_side_are_still_just_skipped() -> None:
+    repo = AsyncMock()
+    repo.insert_if_missing.return_value = False
+    service = WordbankService(_sections(), repo, _settings())
+
+    result = await service.add_topic_words(user_id=1, topic_number=1)
+
+    assert result is not None
+    assert (result.added, result.folded, result.skipped) == (0, 0, 2)
+    repo.upsert.assert_not_awaited()

@@ -90,6 +90,9 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "wordbank_button_add_all": "➕ Add all {count} words",
         "wordbank_added": "Added {added} new words from «{title}» to your cards. {skipped} were already in your list.",
         "wordbank_added_enriched": " {enriched} of your existing cards got grammar and an example.",
+        "wordbank_added_folded": (
+            " {folded} words were added to existing cards with the same translation as another answer."
+        ),
         "wordbank_books_header": "Choose a word list:",
         "wordbank_book_default": "Topic dictionary",
         "wordbank_topic_missing": "That topic no longer exists.",
@@ -175,6 +178,9 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "wordbank_button_add_all": "➕ Добавить все {count} слов",
         "wordbank_added": "Добавлено {added} новых слов из «{title}» в ваши карточки. {skipped} уже были в списке.",
         "wordbank_added_enriched": " К {enriched} вашим карточкам добавлены грамматика и пример.",
+        "wordbank_added_folded": (
+            " {folded} слов с тем же переводом добавлены в существующие карточки как ещё один вариант ответа."
+        ),
         "wordbank_books_header": "Выберите словарь:",
         "wordbank_book_default": "Тематический словарь",
         "wordbank_topic_missing": "Эта тема больше не существует.",

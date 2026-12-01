@@ -28,6 +28,16 @@ import httpx
 CACHE_DIR = Path("data/goethe/cache")
 
 
+def load_env() -> None:
+    """Keys (DEEPL_API_KEY, OPENROUTER_API_KEY, ...) from the repo's .env; real env vars win."""
+    env = Path(".env")
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                name, _, value = line.partition("=")
+                os.environ.setdefault(name.strip(), value.strip())
+
+
 class BudgetExceededError(RuntimeError):
     pass
 
