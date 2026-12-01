@@ -14,10 +14,14 @@ class FakeSession:
     deleted: list[Any] = field(default_factory=list)
     committed: int = 0
     execute_rowcount: int = 1
+    # What `execute(...).first()` returns for `... RETURNING` statements; None keeps the default `id=1` row.
+    execute_first: Any = None
 
     def execute(self, stmt: Any) -> Any:
         self.executed.append(stmt)
         row = SimpleNamespace(id=1) if self.execute_rowcount > 0 else None
+        if self.execute_first is not None:
+            row = self.execute_first
         return SimpleNamespace(rowcount=self.execute_rowcount, first=lambda: row)
 
     def scalar(self, _stmt: Any) -> Any:

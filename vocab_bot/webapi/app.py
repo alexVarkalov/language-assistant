@@ -11,12 +11,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vocab_bot.config import Settings
 from vocab_bot.db import Database
-from vocab_bot.repositories import CardRepository, UserRepository
-from vocab_bot.services import ReviewService, UserService, scheduler_from_settings
+from vocab_bot.repositories import AppAuthRepository, CardRepository, UserRepository
+from vocab_bot.services import AppAuthService, ReviewService, UserService, scheduler_from_settings
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.speech import build_synthesizer
 from vocab_bot.webapi.deps import ApiError
-from vocab_bot.webapi.routes import me_router, reviews_router
+from vocab_bot.webapi.routes import auth_router, manifest_router, me_router, reviews_router
 
 
 def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
@@ -26,6 +26,7 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
         await database.init()
         app.state.db = database
         app.state.user_service = UserService(UserRepository(database))
+        app.state.app_auth_service = AppAuthService(AppAuthRepository(database))
         app.state.review_service = ReviewService(
             CardRepository(database),
             short_interval_minutes=settings.short_review_interval_minutes,
@@ -73,6 +74,8 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(auth_router, prefix="/api")
+    app.include_router(manifest_router, prefix="/api")
     app.include_router(me_router, prefix="/api")
     app.include_router(reviews_router, prefix="/api")
     return app

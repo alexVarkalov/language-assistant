@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ApiError, createApi, type FetchLike } from "./api";
+import { ApiError, bearerAuth, createApi, login, tmaAuth, type FetchLike } from "./api";
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -9,7 +9,7 @@ function jsonResponse(status: number, body: unknown): Response {
 describe("createApi", () => {
   it("sends the tma Authorization header", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { telegram_id: 1 }));
-    const api = createApi("query_id=1&hash=abc", fetchImpl);
+    const api = createApi(tmaAuth("query_id=1&hash=abc"), fetchImpl);
 
     await api.me();
 
@@ -20,7 +20,7 @@ describe("createApi", () => {
 
   it("builds the queue URL with limit and first", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { cards: [], total_due: 0 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await api.queue(20, 42);
     await api.queue();
@@ -31,7 +31,7 @@ describe("createApi", () => {
 
   it("posts a JSON grade body", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await api.grade(7, 3);
 
@@ -44,7 +44,7 @@ describe("createApi", () => {
 
   it("sends Hard as quality 2", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await api.grade(7, 2);
 
@@ -53,7 +53,7 @@ describe("createApi", () => {
 
   it("marks and unmarks a card as known", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { card_id: 7, known: true }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await api.markKnown(7);
     await api.unmarkKnown(7);
@@ -66,7 +66,7 @@ describe("createApi", () => {
 
   it("fetches audio with the auth header", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(new Response(new Blob(["mp3"]), { status: 200 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     const blob = await api.audio(7);
 
@@ -80,7 +80,7 @@ describe("createApi", () => {
     const fetchImpl = vi
       .fn<FetchLike>()
       .mockImplementation(async () => jsonResponse(403, { error: "access_disabled", message: "nope" }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await expect(api.me()).rejects.toMatchObject({ status: 403, code: "access_disabled", message: "nope" });
     await expect(api.me()).rejects.toBeInstanceOf(ApiError);
@@ -88,7 +88,7 @@ describe("createApi", () => {
 
   it("falls back to http_<status> for non-JSON errors", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(new Response("<html>502</html>", { status: 502 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await expect(api.me()).rejects.toMatchObject({ status: 502, code: "http_502" });
   });
@@ -98,7 +98,7 @@ describe("createApi", () => {
       .fn<FetchLike>()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
       .mockResolvedValueOnce(jsonResponse(200, { telegram_id: 1 }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await expect(api.me()).resolves.toEqual({ telegram_id: 1 });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
@@ -106,9 +106,46 @@ describe("createApi", () => {
 
   it("does not retry after a received response", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(500, { error: "boom", message: "x" }));
-    const api = createApi("x", fetchImpl);
+    const api = createApi(tmaAuth("x"), fetchImpl);
 
     await expect(api.grade(1, 5)).rejects.toBeInstanceOf(ApiError);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a bearer token from the installed app", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { telegram_id: 1 }));
+
+    await createApi(bearerAuth("tok"), fetchImpl).me();
+
+    expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("logs in with a code and no Authorization header", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { token: "tok" }));
+
+    await expect(login("123456", fetchImpl)).resolves.toBe("tok");
+
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/auth/login");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe('{"code":"123456"}');
+    expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+  });
+
+  it("maps a wrong login code to ApiError", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(401, { error: "invalid_code", message: "x" }));
+
+    await expect(login("000000", fetchImpl)).rejects.toMatchObject({ status: 401, code: "invalid_code" });
+  });
+
+  it("logs out with the bearer token", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(new Response(null, { status: 204 }));
+
+    await createApi(bearerAuth("tok"), fetchImpl).logout();
+
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/auth/logout");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer tok");
   });
 });

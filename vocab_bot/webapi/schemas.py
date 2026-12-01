@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, Field, field_serializer
 
 from vocab_bot.services import DueCard, GradeResult
 
@@ -15,6 +15,14 @@ def _iso_utc(value: datetime) -> str:
 class ErrorResponse(BaseModel):
     error: str
     message: str
+
+
+class LoginRequest(BaseModel):
+    code: str = Field(max_length=32)
+
+
+class LoginResponse(BaseModel):
+    token: str
 
 
 class LangPair(BaseModel):

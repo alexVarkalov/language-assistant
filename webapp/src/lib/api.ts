@@ -1,4 +1,4 @@
-import type { ErrorBody, GradeResponse, KnownResponse, Me, Quality, QueueResponse } from "./types";
+import type { ErrorBody, GradeResponse, KnownResponse, LoginResponse, Me, Quality, QueueResponse } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -20,22 +20,38 @@ export interface Api {
   markKnown(cardId: number): Promise<KnownResponse>;
   unmarkKnown(cardId: number): Promise<KnownResponse>;
   audio(cardId: number): Promise<Blob>;
+  logout(): Promise<void>;
 }
 
-async function request<T>(fetchImpl: FetchLike, initData: string, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await send(fetchImpl, initData, path, init);
+// The Authorization header: inside Telegram the signed initData, in the installed app the bearer token
+// it got for a /login code.
+export function tmaAuth(initData: string): string {
+  return `tma ${initData}`;
+}
+
+export function bearerAuth(token: string): string {
+  return `Bearer ${token}`;
+}
+
+async function request<T>(fetchImpl: FetchLike, authorization: string, path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(fetchImpl, authorization, path, init);
   return (await response.json()) as T;
 }
 
 // Audio needs the Authorization header too, so it is fetched (not an <audio src>) and played from a Blob.
-async function requestBlob(fetchImpl: FetchLike, initData: string, path: string): Promise<Blob> {
-  const response = await send(fetchImpl, initData, path);
+async function requestBlob(fetchImpl: FetchLike, authorization: string, path: string): Promise<Blob> {
+  const response = await send(fetchImpl, authorization, path);
   return await response.blob();
 }
 
-async function send(fetchImpl: FetchLike, initData: string, path: string, init: RequestInit = {}): Promise<Response> {
+async function send(
+  fetchImpl: FetchLike,
+  authorization: string | null,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `tma ${initData}`);
+  if (authorization !== null) headers.set("Authorization", authorization);
   if (init.body !== undefined) headers.set("Content-Type", "application/json");
   const options: RequestInit = { ...init, headers };
 
@@ -61,23 +77,35 @@ async function send(fetchImpl: FetchLike, initData: string, path: string, init: 
   return response;
 }
 
-export function createApi(initData: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Api {
+// Trades a one-time code from the bot's /login for a session token (no Authorization header yet).
+export async function login(code: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Promise<string> {
+  const response = await send(fetchImpl, null, "/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  return ((await response.json()) as LoginResponse).token;
+}
+
+export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Api {
   return {
-    me: () => request<Me>(fetchImpl, initData, "/api/me"),
+    me: () => request<Me>(fetchImpl, authorization, "/api/me"),
     queue: (limit = 50, first = null) => {
       const params = new URLSearchParams({ limit: String(limit) });
       if (first !== null) params.set("first", String(first));
-      return request<QueueResponse>(fetchImpl, initData, `/api/reviews/queue?${params}`);
+      return request<QueueResponse>(fetchImpl, authorization, `/api/reviews/queue?${params}`);
     },
     grade: (cardId, quality) =>
-      request<GradeResponse>(fetchImpl, initData, `/api/reviews/${cardId}/grade`, {
+      request<GradeResponse>(fetchImpl, authorization, `/api/reviews/${cardId}/grade`, {
         method: "POST",
         body: JSON.stringify({ quality }),
       }),
     markKnown: (cardId) =>
-      request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "POST" }),
+      request<KnownResponse>(fetchImpl, authorization, `/api/reviews/${cardId}/known`, { method: "POST" }),
     unmarkKnown: (cardId) =>
-      request<KnownResponse>(fetchImpl, initData, `/api/reviews/${cardId}/known`, { method: "DELETE" }),
-    audio: (cardId) => requestBlob(fetchImpl, initData, `/api/reviews/${cardId}/audio`),
+      request<KnownResponse>(fetchImpl, authorization, `/api/reviews/${cardId}/known`, { method: "DELETE" }),
+    audio: (cardId) => requestBlob(fetchImpl, authorization, `/api/reviews/${cardId}/audio`),
+    logout: async () => {
+      await send(fetchImpl, authorization, "/api/auth/logout", { method: "POST" });
+    },
   };
 }

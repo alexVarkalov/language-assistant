@@ -25,7 +25,7 @@ async def test_missing_authorization_header_is_401(app: FastAPI) -> None:
 @pytest.mark.asyncio
 async def test_wrong_scheme_is_401(app: FastAPI) -> None:
     async with _client(app) as client:
-        response = await client.get("/api/me", headers={"Authorization": f"Bearer {make_init_data()}"})
+        response = await client.get("/api/me", headers={"Authorization": f"Basic {make_init_data()}"})
 
     assert response.status_code == 401
     assert response.json()["error"] == "missing_auth"

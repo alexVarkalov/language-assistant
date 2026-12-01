@@ -83,6 +83,14 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "due_open_app": "Open in app",
         "menu_button_app": "Reviews",
         "start_app_hint": "Tap the menu button next to the input field to review cards in the app.",
+        "start_install_hint": "The app can also live on your phone's home screen without Telegram: send /login.",
+        "login_code": (
+            "Your sign-in code for the app: <code>{code}</code>\n"
+            "It works once, within 10 minutes. Do not share it with anyone.\n\n"
+            "No app on the phone yet? Open {url} in Safari (iPhone) or Chrome (Android), "
+            "then Share → Add to Home Screen (iPhone) or ⋮ → Install app (Android). "
+            "Open the app from the home screen and enter the code."
+        ),
         "wordbank_sections_header": "Choose a topic section:",
         "wordbank_topics_header": "<b>{title}</b>\nChoose a topic:",
         "wordbank_topic_header": "<b>{number}. {title}</b> ({count} words)",
@@ -171,6 +179,14 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "due_open_app": "Открыть в приложении",
         "menu_button_app": "Повторения",
         "start_app_hint": "Кнопка меню рядом с полем ввода открывает приложение для повторений.",
+        "start_install_hint": "Приложение можно поставить на экран телефона и открывать без Telegram: отправь /login.",
+        "login_code": (
+            "Код для входа в приложение: <code>{code}</code>\n"
+            "Действует один раз в течение 10 минут. Никому его не пересылай.\n\n"
+            "Приложения на телефоне ещё нет? Открой {url} в Safari (iPhone) или Chrome (Android), "
+            "затем «Поделиться» → «На экран Домой» (iPhone) или ⋮ → «Установить приложение» (Android). "
+            "Открой приложение с экрана и введи код."
+        ),
         "wordbank_sections_header": "Выберите раздел тем:",
         "wordbank_topics_header": "<b>{title}</b>\nВыберите тему:",
         "wordbank_topic_header": "<b>{number}. {title}</b> ({count} слов)",

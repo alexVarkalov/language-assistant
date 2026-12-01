@@ -11,6 +11,7 @@ from vocab_bot.handlers.commands import (
     cmd_timezone,
     cmd_users,
 )
+from vocab_bot.handlers.login import cmd_login
 from vocab_bot.handlers.messages import on_text_message
 from vocab_bot.handlers.reviews import due_poll
 from vocab_bot.handlers.wordbank import cmd_wordbank, on_wordbank_callback
@@ -27,6 +28,7 @@ def register_handlers(application: Application) -> None:
     application.add_handler(CommandHandler("timezone", cmd_timezone))
     application.add_handler(CommandHandler("tz", cmd_timezone))
     application.add_handler(CommandHandler("reminders", cmd_reminders))
+    application.add_handler(CommandHandler("login", cmd_login))
     application.add_handler(CommandHandler("users", cmd_users))
     application.add_handler(CommandHandler("allow_user", cmd_allow_user))
     application.add_handler(CommandHandler("block_user", cmd_block_user))

@@ -61,6 +61,10 @@ export interface KnownResponse {
   known: boolean;
 }
 
+export interface LoginResponse {
+  token: string;
+}
+
 export interface ErrorBody {
   error: string;
   message: string;

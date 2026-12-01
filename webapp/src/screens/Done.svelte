@@ -10,9 +10,12 @@
     nextReviewAt: string | null;
     canLoadMore: boolean;
     onloadmore: () => void;
+    // Installed app only (outside Telegram there is nothing to close): reload the queue / sign out.
+    onrefresh?: () => void;
+    onlogout?: () => void;
   }
 
-  let { locale, timezone, graded, nextReviewAt, canLoadMore, onloadmore }: Props = $props();
+  let { locale, timezone, graded, nextReviewAt, canLoadMore, onloadmore, onrefresh, onlogout }: Props = $props();
 </script>
 
 <div class="centered">
@@ -27,8 +30,13 @@
   {/if}
   {#if canLoadMore}
     <button onclick={onloadmore}>{t(locale, "load_more")}</button>
+  {:else if onrefresh}
+    <button onclick={onrefresh}>{t(locale, "refresh")}</button>
   {:else}
     <button onclick={() => getWebApp()?.close()}>{t(locale, "close")}</button>
+  {/if}
+  {#if onlogout}
+    <button class="link" onclick={onlogout}>{t(locale, "logout")}</button>
   {/if}
 </div>
 

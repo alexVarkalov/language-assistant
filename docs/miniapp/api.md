@@ -11,6 +11,19 @@ Authorization: tma <raw window.Telegram.WebApp.initData>
 See [architecture.md → Authentication](architecture.md#authentication-telegram-initdata) for the validation
 algorithm. The API never reads a user id from the body, query or path for authorization purposes.
 
+**Installed app (outside Telegram).** Added on a phone's home screen the same frontend has no `initData`;
+it signs in with a one-time code instead and then sends
+
+```
+Authorization: Bearer <session token>
+```
+
+The bot's `/login` command gives an allowed user a 6-digit code (10 minutes, single use);
+`POST /api/auth/login` trades it for a random token; the token is the same Telegram account (cards,
+settings and `is_allowed` unchanged) and lasts 180 days from its last use. Only SHA-256 hashes of codes and
+tokens are stored (`login_codes`, `app_sessions`); wrong codes are capped at 10 a minute per API process.
+Logic: `vocab_bot/services/app_auth.py`.
+
 ## Errors
 
 ```json
@@ -21,6 +34,9 @@ algorithm. The API never reads a user id from the body, query or path for author
 |---|---|---|
 | 401 | `missing_auth` | No `Authorization` header or wrong scheme |
 | 401 | `invalid_init_data` | Signature mismatch, malformed, or `auth_date` too old |
+| 401 | `invalid_session` | Bearer token unknown, expired or signed out — the app asks for a new code |
+| 401 | `invalid_code` | `POST /api/auth/login`: wrong or expired code |
+| 429 | `too_many_attempts` | `POST /api/auth/login`: too many wrong codes in the last minute |
 | 403 | `access_disabled` | Valid user, but `is_allowed = false` and not in `ADMIN_USER_IDS` |
 | 404 | `card_not_found` | Card id does not exist **or** belongs to another user (same response — no enumeration) |
 | 422 | `validation_error` | Body/query failed schema validation (FastAPI default, reshaped to this envelope) |
@@ -138,6 +154,21 @@ brackets. Synthesised once, then served from the disk cache; `Cache-Control: pri
 The app fetches it with the usual `Authorization` header and plays it from a `blob:` URL (hence
 `media-src 'self' blob:` in the CSP). Errors: `404 speech_disabled`, `404 card_not_found` (also when the
 side has nothing speakable), `503 speech_unavailable` (provider down and nothing cached).
+
+### `POST /api/auth/login` (no auth)
+
+Body `{ "code": "123456" }` (spaces and dashes ignored) → `{ "token": "..." }`. Errors: `401 invalid_code`,
+`429 too_many_attempts`.
+
+### `POST /api/auth/logout`
+
+Revokes the `Bearer` token it is sent with; `204` either way.
+
+### `GET /api/manifest.webmanifest` (no auth)
+
+The web app manifest (`application/manifest+json`). Served by the API, not as a static file, so the three
+deployments sharing one frontend build install under their own names (`short_name` "Vocab DE": the
+non-native language). Icons are static files in `webapp/public/`.
 
 ## Versioning
 

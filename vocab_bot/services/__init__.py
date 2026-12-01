@@ -1,3 +1,4 @@
+from vocab_bot.services.app_auth import AppAuthService, LoginResult, TooManyLoginAttempts
 from vocab_bot.services.notifications import (
     DueNotificationService,
     DueSummary,
@@ -20,12 +21,15 @@ from vocab_bot.services.translation import TranslationService
 from vocab_bot.services.users import UserService, user_has_access, user_zone
 
 __all__ = [
+    "AppAuthService",
     "CardSides",
     "DueCard",
     "DueNotificationService",
     "DueSummary",
     "GradeResult",
+    "LoginResult",
     "ReviewService",
+    "TooManyLoginAttempts",
     "TranslationService",
     "UserService",
     "build_due_card",

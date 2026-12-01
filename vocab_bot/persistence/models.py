@@ -114,3 +114,34 @@ class ReviewLogRecord(Base):
     # What the review scheduled.
     interval_days_after: Mapped[float] = mapped_column(Float, nullable=False)
     next_review_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LoginCodeRecord(Base):
+    """
+    A one-time code the bot sent for signing in to the installed app (/login). Only its hash is stored;
+    redeeming deletes the row, and issuing a new code for the user deletes the old one.
+    """
+
+    __tablename__ = "login_codes"
+    __table_args__ = (Index("idx_login_codes_user", "user_id"),)
+
+    code_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AppSessionRecord(Base):
+    """
+    A signed-in installed app (outside Telegram): the bearer token's hash and whose it is. Each use moves
+    `expires_at` forward, so a phone that opens the app now and then stays signed in.
+    """
+
+    __tablename__ = "app_sessions"
+    __table_args__ = (Index("idx_app_sessions_user", "user_id"),)
+
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -75,4 +75,5 @@ def app(settings: Settings) -> FastAPI:
     application = create_app(settings, db=object())  # type: ignore[arg-type]
     application.state.user_service = AsyncMock()
     application.state.review_service = AsyncMock()
+    application.state.app_auth_service = AsyncMock()
     return application

@@ -28,7 +28,7 @@ def test_register_handlers_wires_expected_handlers_without_wordbank() -> None:
 
     register_handlers(app)
 
-    assert app.add_handler.call_count == 13
+    assert app.add_handler.call_count == 14
 
 
 def test_register_handlers_wires_wordbank_when_configured() -> None:
@@ -36,4 +36,13 @@ def test_register_handlers_wires_wordbank_when_configured() -> None:
 
     register_handlers(app)
 
-    assert app.add_handler.call_count == 15
+    assert app.add_handler.call_count == 16
+
+
+def test_register_handlers_wires_login() -> None:
+    app = SimpleNamespace(add_handler=Mock(), bot_data={"settings": _settings(None)})
+
+    register_handlers(app)
+
+    commands = {cmd for call in app.add_handler.call_args_list for cmd in getattr(call.args[0], "commands", ())}
+    assert "login" in commands

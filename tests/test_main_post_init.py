@@ -31,7 +31,7 @@ from telegram.ext import Application
 
 from vocab_bot import __main__ as main_module
 from vocab_bot.config import Settings
-from vocab_bot.services import DueNotificationService, ReviewService, TranslationService, UserService
+from vocab_bot.services import AppAuthService, DueNotificationService, ReviewService, TranslationService, UserService
 from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.webapi.app import create_app
 
@@ -117,6 +117,7 @@ EXPECTED_BOT_DATA = {
     "translation_service": TranslationService,
     "review_service": ReviewService,
     "due_notification_service": DueNotificationService,
+    "app_auth_service": AppAuthService,
 }
 
 

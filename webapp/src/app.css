@@ -1,13 +1,35 @@
+/* Inside Telegram the --tg-theme-* variables follow the chat theme. The installed app (outside Telegram)
+   has none, so it falls back to these, which follow the phone's light/dark setting. */
 :root {
-  --bg: var(--tg-theme-bg-color, #ffffff);
-  --bg-secondary: var(--tg-theme-secondary-bg-color, #f2f2f7);
-  --text: var(--tg-theme-text-color, #000000);
-  --hint: var(--tg-theme-hint-color, #8e8e93);
-  --link: var(--tg-theme-link-color, #2481cc);
-  --button: var(--tg-theme-button-color, #2481cc);
+  --fallback-bg: #ffffff;
+  --fallback-bg-secondary: #f2f2f7;
+  --fallback-text: #000000;
+  --fallback-hint: #8e8e93;
+  --fallback-link: #2481cc;
+  --fallback-button: #2481cc;
+  --fallback-destructive: #d9534f;
+
+  --bg: var(--tg-theme-bg-color, var(--fallback-bg));
+  --bg-secondary: var(--tg-theme-secondary-bg-color, var(--fallback-bg-secondary));
+  --text: var(--tg-theme-text-color, var(--fallback-text));
+  --hint: var(--tg-theme-hint-color, var(--fallback-hint));
+  --link: var(--tg-theme-link-color, var(--fallback-link));
+  --button: var(--tg-theme-button-color, var(--fallback-button));
   --button-text: var(--tg-theme-button-text-color, #ffffff);
-  --destructive: var(--tg-theme-destructive-text-color, #d9534f);
+  --destructive: var(--tg-theme-destructive-text-color, var(--fallback-destructive));
   --radius: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fallback-bg: #000000;
+    --fallback-bg-secondary: #1c1c1e;
+    --fallback-text: #ffffff;
+    --fallback-hint: #98989f;
+    --fallback-link: #4ea1e6;
+    --fallback-button: #2e8ae0;
+    --fallback-destructive: #ff6961;
+  }
 }
 
 * {
@@ -33,6 +55,13 @@ body {
   flex-direction: column;
   padding: 16px;
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+/* Home-screen app: keep content clear of the status bar / notch (Telegram's webview has no such inset). */
+@media (display-mode: standalone) {
+  #app {
+    padding-top: calc(16px + env(safe-area-inset-top));
+  }
 }
 
 button {
@@ -63,4 +92,10 @@ button:disabled {
 .hint {
   color: var(--hint);
   font-size: 14px;
+}
+
+button.link {
+  background: none;
+  color: var(--link);
+  padding: 8px;
 }

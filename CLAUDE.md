@@ -20,6 +20,13 @@ and VPS deployment live in `docs/miniapp/` — read `docs/miniapp/README.md` fir
 Mini App related. `WEBAPP_URL` is required: reviews and due reminders happen only in the app (the chat
 review flow was removed on 2026-09-14); chat still handles translation, saving and the wordbank.
 
+**Installed app (PWA)**: the same frontend can be added to a phone's home screen and used without Telegram,
+for the owner and people they allow. It signs in with a one-time code from the bot's `/login` and then sends
+`Authorization: Bearer <token>` instead of `tma <initData>` (`services/app_auth.py`, tables `login_codes` /
+`app_sessions`; details in `docs/miniapp/api.md`). The account is the same Telegram user, so access control,
+cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
+working in every change to `webapi/` and `webapp/`.
+
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.
 

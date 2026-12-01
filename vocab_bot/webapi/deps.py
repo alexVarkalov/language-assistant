@@ -8,13 +8,16 @@ from fastapi import Depends, Request
 
 from vocab_bot.config import Settings
 from vocab_bot.persistence import BotUser
-from vocab_bot.services import ReviewService, UserService, user_has_access
+from vocab_bot.services import AppAuthService, ReviewService, UserService, user_has_access
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.webapi.auth import InitDataError, parse_and_validate_init_data
 
 logger = logging.getLogger(__name__)
 
+# Inside Telegram the app sends the signed initData; installed on a home screen it sends the bearer token
+# it got for a /login code (services/app_auth.py).
 AUTH_SCHEME = "tma"
+BEARER_SCHEME = "bearer"
 
 
 class ApiError(Exception):
@@ -33,6 +36,10 @@ def get_user_service(request: Request) -> UserService:
     return request.app.state.user_service
 
 
+def get_app_auth_service(request: Request) -> AppAuthService:
+    return request.app.state.app_auth_service
+
+
 def get_review_service(request: Request) -> ReviewService:
     return request.app.state.review_service
 
@@ -49,8 +56,10 @@ async def get_current_user(
 ) -> BotUser:
     scheme, _, raw = request.headers.get("authorization", "").partition(" ")
     raw = raw.strip()
+    if scheme.lower() == BEARER_SCHEME and raw:
+        return await _user_for_token(raw, request, settings, user_service)
     if scheme.lower() != AUTH_SCHEME or not raw:
-        raise ApiError(401, "missing_auth", "expected 'Authorization: tma <initData>'")
+        raise ApiError(401, "missing_auth", "expected 'Authorization: tma <initData>' or 'Bearer <token>'")
 
     try:
         init_data = parse_and_validate_init_data(
@@ -75,7 +84,26 @@ async def get_current_user(
     return user
 
 
+async def _user_for_token(token: str, request: Request, settings: Settings, user_service: UserService) -> BotUser:
+    user_id = await get_app_auth_service(request).user_for_token(token)
+    user = None if user_id is None else await user_service.get_user(user_id)
+    if user is None:
+        raise ApiError(401, "invalid_session", "the session is unknown or expired; sign in again")
+    if not user_has_access(user, settings.admin_user_ids):
+        raise ApiError(403, "access_disabled", "access to this bot is disabled for this user")
+    return user
+
+
+def bearer_token(request: Request) -> str | None:
+    """The token of an `Authorization: Bearer <token>` header, else None."""
+    scheme, _, raw = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != BEARER_SCHEME:
+        return None
+    return raw.strip() or None
+
+
 CurrentUser = Annotated[BotUser, Depends(get_current_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
+AppAuthServiceDep = Annotated[AppAuthService, Depends(get_app_auth_service)]
 SpeechServiceDep = Annotated[SpeechService | None, Depends(get_speech_service)]
