@@ -207,3 +207,99 @@ async def test_on_wordbank_callback_add(monkeypatch: pytest.MonkeyPatch) -> None
         user_id=123, topic_number=1
     )
     update.callback_query.edit_message_text.assert_awaited_once()
+
+
+def _book_sections() -> tuple[Section, ...]:
+    return (
+        *_sections(),
+        Section(title="Еда (2)", topics=(Topic(number=10001, title="Еда", words=()),), book="Goethe A1"),
+        Section(title="Время (5)", topics=(Topic(number=20001, title="Время", words=()),), book="Goethe A2"),
+    )
+
+
+def _book_ctx() -> SimpleNamespace:
+    context = _ctx()
+    service = context.application.bot_data["wordbank_service"]
+    service.list_sections.return_value = _book_sections()
+    service.get_topic.side_effect = lambda number: next(
+        ((section, topic) for section in _book_sections() for topic in section.topics if topic.number == number), None
+    )
+    return context
+
+
+def _callbacks(markup) -> list[str]:  # noqa: ANN001
+    return [button.callback_data for row in markup.inline_keyboard for button in row]
+
+
+@pytest.mark.asyncio
+async def test_cmd_wordbank_with_several_books_asks_for_the_book_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _update()
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user(is_allowed=True)))
+
+    await cmd_wordbank(update, _book_ctx())
+
+    _, kwargs = update.effective_message.reply_text.call_args
+    keyboard = kwargs["reply_markup"]
+    assert _callbacks(keyboard) == ["wb:book:0", "wb:book:1", "wb:book:2"]
+    labels = [button.text for row in keyboard.inline_keyboard for button in row]
+    assert labels == ["Topic dictionary", "Goethe A1", "Goethe A2"]
+
+
+@pytest.mark.asyncio
+async def test_book_callback_lists_that_books_sections_with_global_indexes(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _callback_update("wb:book:1")
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user()))
+
+    await on_wordbank_callback(update, _book_ctx())
+
+    _, kwargs = update.callback_query.edit_message_text.call_args
+    assert _callbacks(kwargs["reply_markup"]) == ["wb:section:2", "wb:sections"]
+
+
+@pytest.mark.asyncio
+async def test_book_callback_with_a_bad_index_says_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _callback_update("wb:book:9")
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user()))
+
+    await on_wordbank_callback(update, _book_ctx())
+
+    args, _ = update.callback_query.edit_message_text.call_args
+    assert "no longer exists" in args[0]
+
+
+@pytest.mark.asyncio
+async def test_section_of_a_book_goes_back_to_its_book(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _callback_update("wb:section:3")
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user()))
+
+    await on_wordbank_callback(update, _book_ctx())
+
+    _, kwargs = update.callback_query.edit_message_text.call_args
+    assert _callbacks(kwargs["reply_markup"]) == ["wb:topic:20001", "wb:book:2"]
+
+
+@pytest.mark.asyncio
+async def test_root_callback_with_several_books_shows_the_books(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _callback_update("wb:sections")
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user()))
+
+    await on_wordbank_callback(update, _book_ctx())
+
+    _, kwargs = update.callback_query.edit_message_text.call_args
+    assert _callbacks(kwargs["reply_markup"]) == ["wb:book:0", "wb:book:1", "wb:book:2"]
+
+
+@pytest.mark.asyncio
+async def test_add_reports_enriched_cards(monkeypatch: pytest.MonkeyPatch) -> None:
+    update = _callback_update("wb:add:10001")
+    context = _book_ctx()
+    context.application.bot_data["wordbank_service"].add_topic_words.return_value = WordbankAddResult(
+        topic_title="Еда", added=1, skipped=3, enriched=2
+    )
+    monkeypatch.setattr(wordbank_module, "record_user_seen", AsyncMock(return_value=make_user()))
+
+    await on_wordbank_callback(update, context)
+
+    args, _ = update.callback_query.edit_message_text.call_args
+    assert "Added 1 new words" in args[0]
+    assert "2 of your existing cards got grammar and an example." in args[0]

@@ -116,3 +116,17 @@ async def test_card_repository_update_srs_forwards_the_review() -> None:
     db.update_card_srs.assert_awaited_once_with(
         card_id=5, user_id=7, schedule=schedule, quality=3, reviewed_at=reviewed
     )
+
+
+@pytest.mark.asyncio
+async def test_card_repository_wordbank_details_methods_forward() -> None:
+    db = AsyncMock()
+    db.list_cards_for_user.return_value = []
+    db.set_card_details.return_value = True
+    repo = CardRepository(db)
+
+    assert await repo.list_for_user(user_id=1, source_lang="RU", target_lang="DE") == []
+    assert await repo.set_details(card_id=5, user_id=1, details={"grammar": "die Äpfel"}, source_ref="goethe:Apfel")
+
+    db.list_cards_for_user.assert_awaited_once_with(1, "RU", "DE")
+    db.set_card_details.assert_awaited_once_with(5, 1, {"grammar": "die Äpfel"}, "goethe:Apfel")

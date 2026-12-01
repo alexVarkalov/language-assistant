@@ -38,6 +38,10 @@ class Card:
     fsrs_state: int | None = None  # fsrs.State: 1 learning, 2 review, 3 relearning
     fsrs_step: int | None = None  # index into the learning/relearning steps while in one
     last_reviewed_at: datetime | None = None
+    # From a wordbank entry with details ({"grammar": ..., "example": ..., ...}, see vocab_bot/wordbank.py
+    # WordDetails); None for chat-saved cards. `source_ref` names the entry: "goethe:Apfel".
+    details: dict[str, str] | None = None
+    source_ref: str | None = None
 
 
 @dataclass(frozen=True)

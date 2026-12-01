@@ -61,6 +61,9 @@ class Database(UserStore, PendingStore, CardStore):
                 ("last_reviewed_at", "TIMESTAMP WITH TIME ZONE"),
             ):
                 conn.execute(text(f"ALTER TABLE cards ADD COLUMN IF NOT EXISTS {column} {sql_type}"))
+            # Wordbank details (2026-12); reversed by scripts/migrations/2026-12-01_card_details_down.sql.
+            conn.execute(text("ALTER TABLE cards ADD COLUMN IF NOT EXISTS details JSONB"))
+            conn.execute(text("ALTER TABLE cards ADD COLUMN IF NOT EXISTS source_ref VARCHAR"))
             _widen_telegram_id_columns(conn)
 
 

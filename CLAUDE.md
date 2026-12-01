@@ -120,6 +120,17 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   gitignored (`data/`, `*.pdf`). Regenerate with `scripts/parse_ru_pl_dictionary.py` (PL) or
   `scripts/parse_tp_dictionary.py` (EN/DE) and deploy the file
   directly to the target host (like `.env`), not via git.
+- **Several wordbanks, books and details**: `WORDBANK_PATH` takes a comma-separated list; a file is either the
+  old list of sections or `{"books": [...]}` (`vocab_bot/wordbank.py`). With more than one book `/wordbank`
+  asks for the book first. A word may carry `details` (grammar, example + translation, regional note) and a
+  `ref`; they land in the nullable `cards.details` (JSONB) / `cards.source_ref` columns, shown on the back of
+  the card in the app. Adding a topic **enriches** a card the user already has for the same foreign word
+  (`same_word_key`: ignores article, "sich", case, notes) instead of adding a duplicate — only the two details
+  columns change, never texts or schedule. Down-migration: `scripts/migrations/2026-12-01_card_details_down.sql`.
+- **Goethe A1/A2/B1 wordbank (RU↔DE)**: built offline from the official PDFs by `scripts/goethe/`
+  (`build.py`: coordinate-based PDF parsing + Wiktionary check + DeepL examples + LLM-picked Russian per sense,
+  all cached in `data/`; `export_wordbank.py` → `data/ru_de_goethe.json`). Needs `--extra wordbank`
+  (pdfplumber). PDFs, caches and outputs are copyrighted derivatives: `data/` only, never committed.
 - **HTML replies**: `reply_html`/`edit_message_text(parse_mode=HTML)`; escape dynamic content with `html.escape()`.
 - **Timestamps**: always UTC-aware (`datetime.now(tz=UTC)`); user timezone stored as IANA string, converted for
   display with `zoneinfo.ZoneInfo`.

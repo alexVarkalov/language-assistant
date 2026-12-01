@@ -22,6 +22,22 @@
     <span class="lang">{card.answer_lang}</span>
     <span class="word">{card.answer_text}</span>
     <span class="hint">{card.prompt_text}</span>
+    {#if card.details}
+      <div class="details">
+        {#if card.details.grammar}
+          <span class="grammar">{card.details.grammar}</span>
+        {/if}
+        {#if card.details.regional}
+          <span class="regional">{card.details.regional}</span>
+        {/if}
+        {#if card.details.example}
+          <span class="example">{card.details.example}</span>
+          {#if card.details.example_translation}
+            <span class="example-translation">{card.details.example_translation}</span>
+          {/if}
+        {/if}
+      </div>
+    {/if}
   </div>
 </button>
 
@@ -54,6 +70,7 @@
     border-radius: var(--radius);
     background: var(--bg-secondary);
     backface-visibility: hidden;
+    overflow-y: auto; /* a long example on the back scrolls instead of spilling over the buttons */
     transition: transform 0.45s ease;
   }
 
@@ -84,6 +101,41 @@
     font-size: 32px;
     font-weight: 600;
     line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 100%;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--hint) 30%, transparent);
+    text-align: center;
+  }
+
+  .grammar {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .regional {
+    font-size: 13px;
+    color: var(--hint);
+  }
+
+  .example {
+    font-size: 15px;
+    font-style: italic;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .example-translation {
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--hint);
     overflow-wrap: anywhere;
   }
 </style>

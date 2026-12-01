@@ -71,6 +71,7 @@ async def test_queue_returns_resolved_cards(authed_app: FastAPI) -> None:
                     "5": "2026-09-22T08:00:00Z",
                 },
                 "speak": None,
+                "details": None,
             }
         ],
         "total_due": 12,

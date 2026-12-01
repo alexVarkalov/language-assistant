@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import BigInteger, Boolean, DateTime, Float, Index, Integer, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from vocab_bot.persistence.types import DEFAULT_REMINDERS_PER_DAY
@@ -76,6 +77,11 @@ class CardRecord(Base):
     fsrs_state: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fsrs_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # What the card's back shows besides the translation (grammar, an example and its translation), from
+    # a wordbank that has it, and which wordbank entry it came from ("goethe:Apfel"). NULL for cards saved
+    # from the chat. Neither takes part in scheduling. Down-migration: scripts/migrations/.
+    details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class ReviewLogRecord(Base):

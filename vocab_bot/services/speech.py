@@ -27,6 +27,7 @@ SpeakFace = Literal["prompt", "answer"]
 
 MAX_SPOKEN_CHARS = 120
 _PARENTHETICAL = re.compile(r"\([^)]*\)")
+_ARTICLE = re.compile(r"^(?:der|die|das)\b", re.IGNORECASE)
 _WHITESPACE = re.compile(r"\s+")
 
 
@@ -40,6 +41,17 @@ def speakable_text(text: str) -> str:
     first = next(iter(split_translations(text)), "")
     spoken = _WHITESPACE.sub(" ", _PARENTHETICAL.sub(" ", first)).strip(" ,;")
     return spoken[:MAX_SPOKEN_CHARS]
+
+
+def with_article(spoken: str, article: str | None) -> str:
+    """
+    "Apfel" + "der" → "der Apfel": a noun is heard with its article even when the card was saved without
+    one (typed in the chat) and only its wordbank details know it. "der/die" (Bekannte) is left alone:
+    it is not one word to say, and the card already reads "der/die Bekannte" when it came from the list.
+    """
+    if not article or "/" in article or not spoken or _ARTICLE.match(spoken):
+        return spoken
+    return f"{article} {spoken}"
 
 
 @dataclass(frozen=True)
@@ -90,6 +102,7 @@ class SpeechService:
             return None
         lang = self._spoken_lang(card.source_lang, card.target_lang)
         text = speakable_text(card.source_text if lang == card.source_lang.upper() else card.target_text)
+        text = with_article(text, (card.details or {}).get("article"))
         voice = self._synthesizer.voice_for(lang)
         if not text or voice is None:
             return None

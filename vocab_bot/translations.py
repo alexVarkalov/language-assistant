@@ -32,6 +32,17 @@ def _comparable(translation: str) -> str:
     return _LEADING_GRAMMAR_WORD.sub("", plain)
 
 
+_LEADING_REFLEXIVE = re.compile(r"^sich (?=\S)")
+
+
+def same_word_key(word: str) -> str:
+    """
+    A key under which two spellings of one foreign word match: "der Apfel" / "Apfel", "sich ärgern" /
+    "ärgern", "kapcie (l.mn.)" / "Kapcie". For finding a card that already holds a wordbank word.
+    """
+    return _LEADING_REFLEXIVE.sub("", _comparable(word))
+
+
 def split_translations(stored: str) -> list[str]:
     return [part.strip() for part in stored.split(";") if part.strip()]
 

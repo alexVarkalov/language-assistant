@@ -32,6 +32,15 @@ export interface QueueCard {
   previews?: Partial<Record<`${Quality}`, string>>;
   // Which face carries the pronunciation button (its word is the foreign one); absent/null = no audio.
   speak?: "prompt" | "answer" | null;
+  // Grammar and an example for the back (wordbank cards that have them); absent/null otherwise.
+  details?: CardDetails | null;
+}
+
+export interface CardDetails {
+  grammar?: string | null; // "die Äpfel" / "fährt ab · fuhr ab · ist abgefahren"
+  example?: string | null;
+  example_translation?: string | null;
+  regional?: string | null; // "(D) → A, CH: Matura"
 }
 
 export interface QueueResponse {

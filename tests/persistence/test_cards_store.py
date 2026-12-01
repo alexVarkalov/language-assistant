@@ -251,3 +251,34 @@ def test_set_card_known_sync_missing_card() -> None:
 
     assert db._set_card_known_sync(1, 2, WHEN) is False
     assert session.committed == 0
+
+
+def test_set_card_details_sync_fills_only_the_details_columns() -> None:
+    record = SimpleNamespace(details=None, source_ref=None, repetition=4, stability=12.5, target_text="Apfel")
+    session = FakeSession(scalar_results=[record])
+    db = CardsDb(session)
+
+    assert db._set_card_details_sync(1, 2, {"grammar": "die Äpfel"}, "goethe:Apfel") is True
+
+    assert record.details == {"grammar": "die Äpfel"}
+    assert record.source_ref == "goethe:Apfel"
+    assert (record.repetition, record.stability, record.target_text) == (4, 12.5, "Apfel")
+    assert session.committed == 1
+
+
+def test_set_card_details_sync_keeps_existing_details() -> None:
+    record = SimpleNamespace(details={"grammar": "old"}, source_ref="goethe:x")
+    session = FakeSession(scalar_results=[record])
+    db = CardsDb(session)
+
+    assert db._set_card_details_sync(1, 2, {"grammar": "new"}, "goethe:y") is False
+
+    assert record.details == {"grammar": "old"}
+    assert session.committed == 0
+
+
+def test_set_card_details_sync_missing_card() -> None:
+    session = FakeSession(scalar_results=[None])
+    db = CardsDb(session)
+
+    assert db._set_card_details_sync(1, 2, {"grammar": "x"}, None) is False

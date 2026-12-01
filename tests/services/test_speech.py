@@ -10,7 +10,7 @@ import pytest
 
 from vocab_bot.persistence import Card
 from vocab_bot.services.reviews import build_due_card
-from vocab_bot.services.speech import SpeechService, SpeechUnavailableError, speakable_text
+from vocab_bot.services.speech import SpeechService, SpeechUnavailableError, speakable_text, with_article
 from vocab_bot.speech import SpeechError
 
 WHEN = datetime(2026, 12, 1, tzinfo=UTC)
@@ -151,3 +151,26 @@ def test_without_native_lang_the_target_side_is_spoken(tmp_path: Path) -> None:
     asyncio.run(_service(tmp_path, synth, native=None).audio_for_card(card_id=5, user_id=7))
 
     assert synth.calls == [("kapcie", "PL")]
+
+
+@pytest.mark.parametrize(
+    ("spoken", "article", "said"),
+    [
+        ("Apfel", "der", "der Apfel"),
+        ("der Apfel", "der", "der Apfel"),
+        ("Bekannte", "der/die", "Bekannte"),
+        ("abfahren", None, "abfahren"),
+        ("", "die", ""),
+    ],
+)
+def test_with_article(spoken: str, article: str | None, said: str) -> None:
+    assert with_article(spoken, article) == said
+
+
+def test_a_noun_saved_without_its_article_is_spoken_with_the_one_from_its_details(tmp_path: Path) -> None:
+    card = replace(CARD, source_text="яблоко", target_text="Apfel", target_lang="DE", details={"article": "der"})
+    synth = FakeSynthesizer()
+
+    asyncio.run(_service(tmp_path, synth, card=card).audio_for_card(card_id=5, user_id=7))
+
+    assert synth.calls == [("der Apfel", "DE")]

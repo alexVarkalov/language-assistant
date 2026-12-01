@@ -104,6 +104,8 @@ class CardStore:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        details: dict[str, str] | None = None,
+        source_ref: str | None = None,
     ) -> bool:
         return await asyncio.to_thread(
             self._insert_card_if_missing_sync,
@@ -116,6 +118,8 @@ class CardStore:
             interval_days,
             repetition,
             next_review_at,
+            details,
+            source_ref,
         )
 
     def _insert_card_if_missing_sync(
@@ -129,6 +133,8 @@ class CardStore:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        details: dict[str, str] | None = None,
+        source_ref: str | None = None,
     ) -> bool:
         with self._session_factory() as session:
             stmt = pg_insert(CardRecord).values(
@@ -143,6 +149,8 @@ class CardStore:
                 next_review_at=next_review_at.astimezone(UTC).replace(microsecond=0),
                 awaiting_grade=False,  # legacy chat-review column, kept at its default
                 created_at=utc_now(),
+                details=details or None,
+                source_ref=source_ref,
             )
             stmt = stmt.on_conflict_do_nothing(
                 index_elements=["user_id", "source_lang", "target_lang", "source_text"],
@@ -151,6 +159,44 @@ class CardStore:
             inserted = result.first() is not None
             session.commit()
             return inserted
+
+    async def list_cards_for_user(self, user_id: int, source_lang: str, target_lang: str) -> list[Card]:
+        return await asyncio.to_thread(self._list_cards_for_user_sync, user_id, source_lang, target_lang)
+
+    def _list_cards_for_user_sync(self, user_id: int, source_lang: str, target_lang: str) -> list[Card]:
+        """All of a user's cards in one language pair, either orientation (for matching wordbank words)."""
+        with self._session_factory() as session:
+            langs = (source_lang, target_lang)
+            rows = session.scalars(
+                select(CardRecord).where(
+                    CardRecord.user_id == user_id,
+                    CardRecord.source_lang.in_(langs),
+                    CardRecord.target_lang.in_(langs),
+                )
+            ).all()
+            return [to_card(record) for record in rows]
+
+    async def set_card_details(
+        self, card_id: int, user_id: int, details: dict[str, str], source_ref: str | None
+    ) -> bool:
+        return await asyncio.to_thread(self._set_card_details_sync, card_id, user_id, details, source_ref)
+
+    def _set_card_details_sync(
+        self, card_id: int, user_id: int, details: dict[str, str], source_ref: str | None
+    ) -> bool:
+        """
+        Give an existing card wordbank details. Only the two details columns change: the card's texts and
+        its whole schedule (SM-2 and FSRS state) stay as they are. A card that already has details keeps
+        them. False if nothing changed.
+        """
+        with self._session_factory() as session:
+            record = session.scalar(select(CardRecord).where(CardRecord.id == card_id, CardRecord.user_id == user_id))
+            if record is None or record.details:
+                return False
+            record.details = details
+            record.source_ref = source_ref
+            session.commit()
+            return True
 
     async def get_card(self, card_id: int, user_id: int) -> Card | None:
         return await asyncio.to_thread(self._get_card_sync, card_id, user_id)

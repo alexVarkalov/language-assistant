@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
 from vocab_bot.config import Settings
+from vocab_bot.persistence import Card
 from vocab_bot.services.wordbank import WordbankService
-from vocab_bot.wordbank import Section, Topic, WordEntry
+from vocab_bot.wordbank import Section, Topic, WordDetails, WordEntry
 
 
 def _settings(source_lang: str = "RU", target_lang: str = "PL", *, native_lang: str | None = None) -> Settings:
@@ -140,3 +142,109 @@ async def test_add_topic_words_works_for_any_russian_pair(foreign_lang: str) -> 
     assert result.added == 2
     kwargs = card_repo.insert_if_missing.await_args_list[0].kwargs
     assert (kwargs["source_lang"], kwargs["source_text"], kwargs["target_lang"]) == ("RU", "я", foreign_lang)
+
+
+def _goethe_sections() -> tuple[Section, ...]:
+    apple = WordDetails(article="der", grammar="die Äpfel", example="Ein Apfel, bitte.", level="A1")
+    annoy = WordDetails(grammar="ärgert · ärgerte · hat geärgert", level="A2")
+    return (
+        Section(
+            title="Еда",
+            book="Goethe A1",
+            topics=(
+                Topic(
+                    number=10001,
+                    title="Еда",
+                    words=(
+                        WordEntry(ru="яблоко", foreign="der Apfel", details=apple, ref="goethe:Apfel"),
+                        WordEntry(ru="злиться", foreign="sich ärgern", details=annoy, ref="goethe:ärgern"),
+                        WordEntry(ru="яблочко", foreign="der Apfel", details=apple, ref="goethe:Apfel"),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+
+def _card(card_id: int, ru: str, de: str) -> Card:
+    return Card(
+        id=card_id,
+        user_id=1,
+        source_text=ru,
+        target_text=de,
+        source_lang="RU",
+        target_lang="DE",
+        ease_factor=2.5,
+        interval_days=12.0,
+        repetition=4,
+        next_review_at=datetime(2026, 12, 20, tzinfo=UTC),
+    )
+
+
+@pytest.mark.asyncio
+async def test_add_topic_words_enriches_a_card_the_user_already_has_instead_of_duplicating_it() -> None:
+    repo = AsyncMock()
+    # Saved from the chat as "Apfel" without the article, under another Russian word.
+    repo.list_for_user.return_value = [_card(7, "яблоко (фрукт)", "Apfel; Apfelbaum")]
+    repo.set_details.return_value = True
+    repo.insert_if_missing.return_value = True
+    service = WordbankService(_goethe_sections(), repo, _settings("RU", "DE", native_lang="RU"))
+
+    result = await service.add_topic_words(user_id=1, topic_number=10001)
+
+    assert result is not None
+    assert (result.added, result.enriched, result.skipped) == (1, 1, 2)
+    repo.list_for_user.assert_awaited_once_with(user_id=1, source_lang="RU", target_lang="DE")
+    repo.set_details.assert_awaited_once_with(
+        card_id=7,
+        user_id=1,
+        details={"article": "der", "grammar": "die Äpfel", "example": "Ein Apfel, bitte.", "level": "A1"},
+        source_ref="goethe:Apfel",
+    )
+    # Only the new word is inserted, with its details; the schedule-related arguments are the defaults.
+    (insert,) = repo.insert_if_missing.await_args_list
+    assert insert.kwargs["target_text"] == "sich ärgern"
+    assert insert.kwargs["details"] == {"grammar": "ärgert · ärgerte · hat geärgert", "level": "A2"}
+    assert insert.kwargs["source_ref"] == "goethe:ärgern"
+
+
+@pytest.mark.asyncio
+async def test_add_topic_words_matches_reflexive_and_article_spellings() -> None:
+    repo = AsyncMock()
+    repo.list_for_user.return_value = [_card(3, "сердиться", "ärgern"), _card(4, "яблоко", "der Apfel")]
+    repo.set_details.side_effect = [True, False]  # the second card already had details
+    service = WordbankService(_goethe_sections(), repo, _settings("RU", "DE", native_lang="RU"))
+
+    result = await service.add_topic_words(user_id=1, topic_number=10001)
+
+    assert result is not None
+    assert (result.added, result.enriched) == (0, 1)
+    assert [call.kwargs["card_id"] for call in repo.set_details.await_args_list] == [4, 3]
+    repo.insert_if_missing.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_add_topic_words_adds_a_word_listed_twice_in_a_topic_once() -> None:
+    repo = AsyncMock()
+    repo.list_for_user.return_value = []
+    repo.insert_if_missing.return_value = True
+    service = WordbankService(_goethe_sections(), repo, _settings("RU", "DE", native_lang="RU"))
+
+    result = await service.add_topic_words(user_id=1, topic_number=10001)
+
+    assert result is not None
+    assert result.added == 2
+    assert [c.kwargs["target_text"] for c in repo.insert_if_missing.await_args_list] == ["der Apfel", "sich ärgern"]
+
+
+@pytest.mark.asyncio
+async def test_plain_wordbank_topics_skip_the_card_lookup() -> None:
+    repo = AsyncMock()
+    repo.insert_if_missing.return_value = True
+    service = WordbankService(_sections(), repo, _settings())
+
+    await service.add_topic_words(user_id=1, topic_number=1)
+
+    repo.list_for_user.assert_not_awaited()
+    repo.set_details.assert_not_awaited()
+    assert repo.insert_if_missing.await_args_list[0].kwargs["details"] is None

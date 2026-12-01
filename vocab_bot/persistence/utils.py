@@ -27,6 +27,8 @@ def to_card(record: CardRecord) -> Card:
         fsrs_state=record.fsrs_state,
         fsrs_step=record.fsrs_step,
         last_reviewed_at=record.last_reviewed_at,
+        details=record.details or None,
+        source_ref=record.source_ref,
     )
 
 

@@ -47,6 +47,8 @@ class CardRepository:
         interval_days: float,
         repetition: int,
         next_review_at: datetime,
+        details: dict[str, str] | None = None,
+        source_ref: str | None = None,
     ) -> bool:
         return await self._db.insert_card_if_missing(
             user_id=user_id,
@@ -58,7 +60,15 @@ class CardRepository:
             interval_days=interval_days,
             repetition=repetition,
             next_review_at=next_review_at,
+            details=details,
+            source_ref=source_ref,
         )
+
+    async def list_for_user(self, *, user_id: int, source_lang: str, target_lang: str) -> list[Card]:
+        return await self._db.list_cards_for_user(user_id, source_lang, target_lang)
+
+    async def set_details(self, *, card_id: int, user_id: int, details: dict[str, str], source_ref: str | None) -> bool:
+        return await self._db.set_card_details(card_id, user_id, details, source_ref)
 
     async def get(self, card_id: int, user_id: int) -> Card | None:
         return await self._db.get_card(card_id, user_id)

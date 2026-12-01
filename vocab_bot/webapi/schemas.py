@@ -31,6 +31,27 @@ class MeResponse(BaseModel):
     short_review_interval_minutes: int
 
 
+class CardDetails(BaseModel):
+    """Extra lines for the card's back, from a wordbank entry (vocab_bot/wordbank.py WordDetails)."""
+
+    grammar: str | None = None  # "die Äpfel" / "fährt ab · fuhr ab · ist abgefahren"
+    example: str | None = None
+    example_translation: str | None = None
+    regional: str | None = None
+
+    @classmethod
+    def from_card(cls, details: dict[str, str] | None) -> CardDetails | None:
+        if not details:
+            return None
+        shown = cls(
+            grammar=details.get("grammar"),
+            example=details.get("example"),
+            example_translation=details.get("example_translation"),
+            regional=details.get("regional"),
+        )
+        return shown if shown.model_dump(exclude_none=True) else None
+
+
 class QueueCard(BaseModel):
     id: int
     direction: Literal["source", "target"]
@@ -46,6 +67,8 @@ class QueueCard(BaseModel):
     # Which face has a speaker button ("prompt" / "answer"), or None: no voice for the foreign language,
     # or pronunciation off. Audio: GET /api/reviews/{id}/audio.
     speak: Literal["prompt", "answer"] | None = None
+    # Grammar and an example for the back, for wordbank cards that have them; None otherwise.
+    details: CardDetails | None = None
 
     @field_serializer("next_review_at")
     def _serialize_next_review_at(self, value: datetime) -> str:
@@ -65,6 +88,7 @@ class QueueCard(BaseModel):
             next_review_at=due.card.next_review_at,
             previews={str(quality): _iso_utc(when) for quality, when in due.previews.items()},
             speak=speak,
+            details=CardDetails.from_card(due.card.details),
         )
 
 
