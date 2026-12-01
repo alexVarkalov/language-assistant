@@ -35,6 +35,33 @@ class WordbankService:
     def get_topic(self, topic_number: int) -> tuple[Section, Topic] | None:
         return find_topic(self._sections, topic_number)
 
+    def _foreign_lang(self) -> str | None:
+        """Every wordbank is Russian -> the deployment's other language; None if the pair has no Russian side."""
+        if self._settings.source_lang == "RU" and self._settings.target_lang != "RU":
+            return self._settings.target_lang
+        if self._settings.target_lang == "RU" and self._settings.source_lang != "RU":
+            return self._settings.source_lang
+        return None
+
+    async def topic_progress(self, *, user_id: int) -> dict[int, int]:
+        """
+        How many words of each topic the user already has as cards, by topic number (topics with none are
+        left out). Matched on the foreign word (`same_word_key`), so a word typed in the chat counts too.
+        """
+        foreign_lang = self._foreign_lang()
+        if foreign_lang is None:
+            return {}
+        existing = await self._existing_by_foreign_word(user_id, foreign_lang)
+        if not existing:
+            return {}
+        progress: dict[int, int] = {}
+        for section in self._sections:
+            for topic in section.topics:
+                have = sum(1 for word in topic.words if same_word_key(word.foreign) in existing)
+                if have:
+                    progress[topic.number] = have
+        return progress
+
     async def _existing_by_foreign_word(self, user_id: int, foreign_lang: str) -> dict[str, int]:
         """The user's cards in this pair, keyed by each foreign-side translation (see `same_word_key`)."""
         cards = await self._card_repo.list_for_user(
@@ -55,14 +82,13 @@ class WordbankService:
 
         # Every wordbank is Russian -> this deployment's other language (the file deployed with it); map it
         # onto whichever configured side is Russian.
-        if self._settings.source_lang == "RU" and self._settings.target_lang != "RU":
-            foreign_lang = self._settings.target_lang
-            pairs = [(word, word.ru, word.foreign) for word in topic.words]
-        elif self._settings.target_lang == "RU" and self._settings.source_lang != "RU":
-            foreign_lang = self._settings.source_lang
-            pairs = [(word, word.foreign, word.ru) for word in topic.words]
-        else:
+        foreign_lang = self._foreign_lang()
+        if foreign_lang is None:
             return WordbankAddResult(topic_title=topic.title, added=0, skipped=len(topic.words))
+        if self._settings.source_lang == "RU":
+            pairs = [(word, word.ru, word.foreign) for word in topic.words]
+        else:
+            pairs = [(word, word.foreign, word.ru) for word in topic.words]
 
         # Only words with details can enrich anything; skip the lookup for plain wordbanks.
         existing = (

@@ -48,7 +48,9 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
   mode (token in `localStorage` via `lib/session.ts`, `Login` screen, Refresh/Sign out on `Done`, queue
   reloaded on `visibilitychange`). Signed-in screens sit under a bottom tab bar (`App.svelte`); the tab panes
   stay mounted and are only hidden, so a review in progress or a typed word survives a switch, and the queue
-  is reloaded *quietly* (`loadQueue(true)`, no loading screen) when coming back to an "all done" Review tab.
+  is reloaded *quietly* (`loadQueue(true)`, no loading screen) when coming back to an "all done" Review tab. Tabs that
+  fetch their own data get an `active` prop and load when first shown (Wordbank: then refresh its progress quietly;
+  Settings: reload each time, since the bot's `/menu` may have changed them).
   Every new screen must work in both modes; `createApi()` takes the full
   `Authorization` value (`tmaAuth()` / `bearerAuth()`), so API calls are mode-agnostic.
 - **No service worker** on purpose: the Mini App is served from the same origin, and a cached shell could keep
@@ -58,7 +60,7 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 |---|---|---|
 | 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
 | 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
-| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics), `POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (reminders per day, timezone) | Planned |
+| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings | **Done**, 2026-12-02 |
 | 4 | Optional Web Push (VAPID, `pywebpush`, subscriptions table, `DueNotificationService` picks the channel); iOS 16.4+ only for installed apps | Optional |
 
 Telegram reminders keep working meanwhile; their "Open in app" button opens the Mini App, not the installed app.

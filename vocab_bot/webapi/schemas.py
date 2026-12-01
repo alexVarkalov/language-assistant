@@ -37,6 +37,7 @@ class MeResponse(BaseModel):
     lang_pair: LangPair
     due_count: int
     short_review_interval_minutes: int
+    has_wordbank: bool = False  # the app shows its Words tab only when this deployment has WORDBANK_PATH
 
 
 class CardDetails(BaseModel):
@@ -165,3 +166,72 @@ class SavedCardResponse(BaseModel):
     @field_serializer("first_review_at")
     def _serialize_first_review_at(self, value: datetime) -> str:
         return _iso_utc(value)
+
+
+class WordbankTopicSummary(BaseModel):
+    number: int
+    title: str
+    word_count: int
+    added_count: int  # words of this topic the user already has as cards
+
+
+class WordbankSection(BaseModel):
+    title: str
+    topics: list[WordbankTopicSummary]
+
+
+class WordbankBook(BaseModel):
+    title: str  # "" for sections from a file without books (the app shows its own name for it)
+    sections: list[WordbankSection]
+
+
+class WordbankResponse(BaseModel):
+    books: list[WordbankBook]
+
+
+class WordbankWord(BaseModel):
+    ru: str
+    foreign: str
+
+
+class WordbankTopicResponse(BaseModel):
+    number: int
+    title: str
+    book: str
+    section: str
+    words: list[WordbankWord]
+    added_count: int
+
+
+class WordbankAddResponse(BaseModel):
+    topic_title: str
+    added: int
+    skipped: int
+    enriched: int
+    folded: int
+    first_review_at: datetime
+
+    @field_serializer("first_review_at")
+    def _serialize_first_review_at(self, value: datetime) -> str:
+        return _iso_utc(value)
+
+
+class ReminderOption(BaseModel):
+    value: int
+    times: list[str]  # local wall-clock times, "09:00"
+
+
+class SettingsResponse(BaseModel):
+    locale: str
+    locales: list[str]
+    timezone: str | None  # None: never set, reminders use UTC
+    reminders_per_day: int
+    reminder_options: list[ReminderOption]
+
+
+class SettingsUpdate(BaseModel):
+    """Only the fields that are present change."""
+
+    locale: str | None = Field(default=None, max_length=8)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    reminders_per_day: int | None = None

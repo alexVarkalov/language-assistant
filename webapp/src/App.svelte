@@ -5,15 +5,17 @@
   import { t } from "./lib/i18n";
   import { browserLocale, clearToken, loadToken, saveToken } from "./lib/session";
   import { getWebApp } from "./lib/telegram";
-  import type { Locale, Me, QueueResponse } from "./lib/types";
+  import type { Locale, Me, QueueResponse, UserSettings } from "./lib/types";
   import Add from "./screens/Add.svelte";
   import Blocked from "./screens/Blocked.svelte";
   import Done from "./screens/Done.svelte";
   import Login from "./screens/Login.svelte";
   import Review from "./screens/Review.svelte";
+  import Settings from "./screens/Settings.svelte";
+  import Words from "./screens/Words.svelte";
 
   type Screen = "loading" | "login" | "blocked" | "error" | "review" | "done";
-  type Tab = "review" | "add";
+  type Tab = "review" | "add" | "words" | "settings";
 
   let screen = $state<Screen>("loading");
   let locale = $state<Locale>("en");
@@ -110,6 +112,12 @@
     screen = "done";
   }
 
+  // Settings saved on the Settings tab: the app follows the new language and time zone at once.
+  function settingsChanged(settings: UserSettings): void {
+    locale = settings.locale;
+    if (me !== null) me = { ...me, locale: settings.locale, timezone: settings.timezone ?? "UTC" };
+  }
+
   function selectTab(next: Tab): void {
     if (next === "review" && tab !== "review" && screen === "done") void loadQueue(true);
     tab = next;
@@ -158,6 +166,22 @@
   <div class="pane" class:hidden={tab !== "add"}>
     <Add {api} {locale} langPair={me.lang_pair} onauthlost={installed ? signedOut : undefined} />
   </div>
+  {#if me.has_wordbank}
+    <div class="pane" class:hidden={tab !== "words"}>
+      <Words {api} {locale} active={tab === "words"} onauthlost={installed ? signedOut : undefined} />
+    </div>
+  {/if}
+  <div class="pane" class:hidden={tab !== "settings"}>
+    <Settings
+      {api}
+      {locale}
+      langPair={me.lang_pair}
+      active={tab === "settings"}
+      onchange={settingsChanged}
+      onlogout={installed ? () => void logout() : undefined}
+      onauthlost={installed ? signedOut : undefined}
+    />
+  </div>
   <nav class="tabbar">
     <button class:active={tab === "review"} aria-current={tab === "review" ? "page" : undefined} onclick={() => selectTab("review")}>
       <span aria-hidden="true">🗂</span>
@@ -166,6 +190,16 @@
     <button class:active={tab === "add"} aria-current={tab === "add" ? "page" : undefined} onclick={() => selectTab("add")}>
       <span aria-hidden="true">＋</span>
       {t(locale, "tab_add")}
+    </button>
+    {#if me.has_wordbank}
+      <button class:active={tab === "words"} aria-current={tab === "words" ? "page" : undefined} onclick={() => selectTab("words")}>
+        <span aria-hidden="true">📚</span>
+        {t(locale, "tab_words")}
+      </button>
+    {/if}
+    <button class:active={tab === "settings"} aria-current={tab === "settings" ? "page" : undefined} onclick={() => selectTab("settings")}>
+      <span aria-hidden="true">⚙︎</span>
+      {t(locale, "tab_settings")}
     </button>
   </nav>
 {/if}

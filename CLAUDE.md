@@ -26,7 +26,8 @@ for the owner and people they allow. It signs in with a one-time code from the b
 `app_sessions`; details in `docs/miniapp/api.md`). The account is the same Telegram user, so access control,
 cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
 working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped; phase 2 — Add tab with
-translate + save, `webapi/routes/translations.py` — done; wordbank/settings screens next): `docs/miniapp/README.md` § "Installed app".
+translate + save, `webapi/routes/translations.py` — done; phase 3 — Wordbank and Settings tabs,
+`webapi/routes/wordbank.py` / `settings.py` — done; optional Web Push next): `docs/miniapp/README.md` § "Installed app".
 
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.
@@ -104,6 +105,8 @@ webapi    ─┴─►  services  →  repositories  →  persistence (store mix
   `_x_sync` method wrapped by an async `def x` via `asyncio.to_thread`, and `utils.py` for ORM→domain mappers
   (`to_user()`, `to_card()`, `utc_now()`). `db.py`'s `Database` class inherits all store mixins; `init()` runs
   `create_all` plus additive raw-SQL migrations (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) — no Alembic yet.
+
+The API process loads the wordbank itself (same `WORDBANK_PATH`; `app.state.wordbank_service` is None without it).
 
 Dependencies are wired in `__main__.py::_post_init` and stashed on `application.bot_data` (`settings`, `db`,
 `http_client`, `user_service`, `translation_service`, `review_service`, `due_notification_service`,

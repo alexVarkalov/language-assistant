@@ -56,7 +56,8 @@ Current user and deployment facts the UI needs on boot.
   "timezone": "Europe/Warsaw",
   "lang_pair": { "source": "PL", "target": "RU" },
   "due_count": 12,
-  "short_review_interval_minutes": 10
+  "short_review_interval_minutes": 10,
+  "has_wordbank": true
 }
 ```
 
@@ -64,6 +65,7 @@ Current user and deployment facts the UI needs on boot.
   default), so the app shows the same language as the chat.
 - `timezone` — IANA name or `"UTC"` when unset (mirrors `format_user_timezone`).
 - `due_count` — number of cards with `next_review_at <= now` for this user.
+- `has_wordbank` — the deployment has `WORDBANK_PATH`; the app shows its Wordbank tab only then.
 
 ### `GET /api/reviews/queue?limit=50&first=<card_id>`
 
@@ -171,6 +173,33 @@ Body `{ "option_index": 1 }` (default 0) → `{ "source_text", "target_text", "s
 translation merged in). The pending translation is consumed. Errors: `404 translation_not_found` (already saved
 or unknown).
 
+### `GET /api/wordbank`
+
+The deployment's wordbank (the files in `WORDBANK_PATH`, loaded by the API process too) as
+`{ "books": [{ "title", "sections": [{ "title", "topics": [{ "number", "title", "word_count", "added_count" }] }] }] }`.
+`title` is `""` for a file without books (the app names it "Topic dictionary"). `added_count` is how many of the
+topic's words the user already has as cards (`WordbankService.topic_progress`: matched on the foreign word with
+`same_word_key`, so a word typed in the chat counts). Errors: `404 wordbank_disabled`.
+
+### `GET /api/wordbank/topics/{n}`
+
+One topic with all its words: `{ "number", "title", "book", "section", "words": [{ "ru", "foreign" }],
+"added_count" }`. Errors: `404 wordbank_disabled`, `404 topic_not_found`.
+
+### `POST /api/wordbank/topics/{n}`
+
+Adds the topic's words, exactly as the chat's "Add all" button (`WordbankService.add_topic_words`: words the user
+already has are skipped or enriched, never duplicated) → `{ "topic_title", "added", "skipped", "enriched",
+"folded", "first_review_at" }`. Errors as above.
+
+### `GET /api/settings`, `PUT /api/settings`
+
+`{ "locale", "locales": ["en", "ru"], "timezone" (null when never set: reminders use UTC), "reminders_per_day",
+"reminder_options": [{ "value": 1, "times": ["09:00"] }, ...] }`. `PUT` takes any of `locale`, `timezone`,
+`reminders_per_day` and changes only those, through the same `UserService` setters as `/locale`, `/timezone` and
+`/reminders` (the user row is shared, so the bot follows too); every field is validated before anything is
+written. Errors: `422 invalid_locale`, `422 invalid_timezone`, `422 invalid_reminders`, `422 validation_error`.
+
 ### `POST /api/auth/login` (no auth)
 
 Body `{ "code": "123456" }` (spaces and dashes ignored) → `{ "token": "..." }`. Errors: `401 invalid_code`,
@@ -197,4 +226,3 @@ None for now; paths are `/api/...` without a version segment. If a breaking chan
 |---|---|
 | `GET /api/stats` | 2 — counts by state, due-per-day histogram, streak |
 | `GET /api/cards`, `DELETE /api/cards/{id}` | 3 — browse/search/delete |
-| `GET /api/wordbank/...`, `POST /api/wordbank/topics/{n}/add` | 4 — only on deployments with `WORDBANK_PATH` |

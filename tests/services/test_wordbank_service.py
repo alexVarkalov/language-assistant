@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
@@ -276,3 +277,39 @@ async def test_plain_wordbank_words_with_a_taken_russian_side_are_still_just_ski
     assert result is not None
     assert (result.added, result.folded, result.skipped) == (0, 0, 2)
     repo.upsert.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_topic_progress_counts_words_the_user_already_has() -> None:
+    repo = AsyncMock()
+    # One typed in the chat without the article, one unrelated card.
+    repo.list_for_user.return_value = [_card(7, "яблоко", "Apfel"), _card(8, "дом", "das Haus")]
+    service = WordbankService(_goethe_sections(), repo, _settings("RU", "DE", native_lang="RU"))
+
+    # The fixture topic lists der Apfel twice; both entries count as had.
+    assert await service.topic_progress(user_id=1) == {10001: 2}
+    repo.list_for_user.assert_awaited_once_with(user_id=1, source_lang="RU", target_lang="DE")
+
+
+@pytest.mark.asyncio
+async def test_topic_progress_works_for_a_reversed_pair_and_leaves_out_empty_topics() -> None:
+    repo = AsyncMock()
+    repo.list_for_user.return_value = []
+    service = WordbankService(_sections(), repo, _settings("PL", "RU"))
+
+    assert await service.topic_progress(user_id=1) == {}
+
+    repo.list_for_user.return_value = [
+        replace(_card(1, "ja", "я"), source_lang="PL", target_lang="RU"),
+        replace(_card(2, "ty", "ты"), source_lang="PL", target_lang="RU"),
+    ]
+    assert await service.topic_progress(user_id=1) == {1: 2}
+
+
+@pytest.mark.asyncio
+async def test_topic_progress_is_empty_for_a_pair_without_russian() -> None:
+    repo = AsyncMock()
+    service = WordbankService(_sections(), repo, _settings("EN", "PL"))
+
+    assert await service.topic_progress(user_id=1) == {}
+    repo.list_for_user.assert_not_awaited()

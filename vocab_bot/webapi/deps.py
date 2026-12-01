@@ -11,6 +11,7 @@ from vocab_bot.config import Settings
 from vocab_bot.persistence import BotUser
 from vocab_bot.services import AppAuthService, ReviewService, TranslationService, UserService, user_has_access
 from vocab_bot.services.speech import SpeechService
+from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.webapi.auth import InitDataError, parse_and_validate_init_data
 
 logger = logging.getLogger(__name__)
@@ -51,6 +52,11 @@ def get_translation_service(request: Request) -> TranslationService:
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
     return request.app.state.http_client
+
+
+def get_wordbank_service(request: Request) -> WordbankService | None:
+    """None when the deployment has no WORDBANK_PATH."""
+    return getattr(request.app.state, "wordbank_service", None)
 
 
 def get_speech_service(request: Request) -> SpeechService | None:
@@ -118,3 +124,5 @@ AppAuthServiceDep = Annotated[AppAuthService, Depends(get_app_auth_service)]
 SpeechServiceDep = Annotated[SpeechService | None, Depends(get_speech_service)]
 TranslationServiceDep = Annotated[TranslationService, Depends(get_translation_service)]
 HttpClientDep = Annotated[httpx.AsyncClient, Depends(get_http_client)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+WordbankServiceDep = Annotated[WordbankService | None, Depends(get_wordbank_service)]

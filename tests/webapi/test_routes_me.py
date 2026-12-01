@@ -26,8 +26,21 @@ async def test_me_returns_user_and_deployment_facts(app: FastAPI) -> None:
         "lang_pair": {"source": "PL", "target": "RU"},
         "due_count": 12,
         "short_review_interval_minutes": 10,
+        "has_wordbank": False,
     }
     app.state.review_service.count_due_for_user.assert_awaited_once_with(user_id=123)
+
+
+@pytest.mark.asyncio
+async def test_me_says_whether_the_deployment_has_a_wordbank(app: FastAPI) -> None:
+    app.state.user_service.record_seen.return_value = make_user()
+    app.state.review_service.count_due_for_user.return_value = 0
+    app.state.wordbank_service = object()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/me", headers=auth_header())
+
+    assert response.json()["has_wordbank"] is True
 
 
 @pytest.mark.asyncio

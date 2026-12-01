@@ -21,9 +21,19 @@ from vocab_bot.services import (
     scheduler_from_settings,
 )
 from vocab_bot.services.speech import SpeechService
+from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.speech import build_synthesizer
 from vocab_bot.webapi.deps import ApiError
-from vocab_bot.webapi.routes import auth_router, manifest_router, me_router, reviews_router, translations_router
+from vocab_bot.webapi.routes import (
+    auth_router,
+    manifest_router,
+    me_router,
+    reviews_router,
+    settings_router,
+    translations_router,
+    wordbank_router,
+)
+from vocab_bot.wordbank import load_wordbank
 
 
 def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
@@ -53,6 +63,12 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
         )
         app.state.translation_service = TranslationService(
             settings, PendingRepository(database), CardRepository(database)
+        )
+        # The same files the bot loads (WORDBANK_PATH); None hides the app's Words tab.
+        app.state.wordbank_service = (
+            WordbankService(load_wordbank(settings.wordbank_path), CardRepository(database), settings)
+            if settings.wordbank_path is not None
+            else None
         )
         app.state.http_client = httpx.AsyncClient()
         try:
@@ -93,4 +109,6 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
     app.include_router(me_router, prefix="/api")
     app.include_router(reviews_router, prefix="/api")
     app.include_router(translations_router, prefix="/api")
+    app.include_router(settings_router, prefix="/api")
+    app.include_router(wordbank_router, prefix="/api")
     return app

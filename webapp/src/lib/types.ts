@@ -15,6 +15,8 @@ export interface Me {
   lang_pair: LangPair;
   due_count: number;
   short_review_interval_minutes: number;
+  // Whether this deployment has a wordbank (the Words tab); absent on servers older than the app.
+  has_wordbank?: boolean;
 }
 
 export interface QueueCard {
@@ -81,6 +83,60 @@ export interface SavedCard {
   target_lang: string;
   first_review_at: string;
 }
+
+export interface WordbankTopicSummary {
+  number: number;
+  title: string;
+  word_count: number;
+  added_count: number; // words of the topic the user already has as cards
+}
+
+export interface WordbankSection {
+  title: string;
+  topics: WordbankTopicSummary[];
+}
+
+export interface WordbankBook {
+  title: string; // "" for a wordbank without books
+  sections: WordbankSection[];
+}
+
+export interface Wordbank {
+  books: WordbankBook[];
+}
+
+export interface WordbankTopic {
+  number: number;
+  title: string;
+  book: string;
+  section: string;
+  words: { ru: string; foreign: string }[];
+  added_count: number;
+}
+
+export interface WordbankAddResult {
+  topic_title: string;
+  added: number;
+  skipped: number;
+  enriched: number; // cards the user already had that got grammar/examples
+  folded: number; // words added to another card as a further answer
+  first_review_at: string;
+}
+
+export interface ReminderOption {
+  value: number;
+  times: string[];
+}
+
+export interface UserSettings {
+  locale: Locale;
+  locales: Locale[];
+  timezone: string | null; // null: never set, reminders use UTC
+  reminders_per_day: number;
+  reminder_options: ReminderOption[];
+}
+
+export type SettingsUpdate = Partial<Pick<UserSettings, "locale" | "timezone" | "reminders_per_day">>;
 
 export interface ErrorBody {
   error: string;

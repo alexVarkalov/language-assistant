@@ -7,7 +7,12 @@ import type {
   Quality,
   QueueResponse,
   SavedCard,
+  SettingsUpdate,
   Translation,
+  UserSettings,
+  Wordbank,
+  WordbankAddResult,
+  WordbankTopic,
 } from "./types";
 
 export class ApiError extends Error {
@@ -32,6 +37,11 @@ export interface Api {
   audio(cardId: number): Promise<Blob>;
   translate(text: string): Promise<Translation>;
   saveTranslation(translationId: string, optionIndex: number): Promise<SavedCard>;
+  wordbank(): Promise<Wordbank>;
+  wordbankTopic(topicNumber: number): Promise<WordbankTopic>;
+  addWordbankTopic(topicNumber: number): Promise<WordbankAddResult>;
+  settings(): Promise<UserSettings>;
+  updateSettings(update: SettingsUpdate): Promise<UserSettings>;
   logout(): Promise<void>;
 }
 
@@ -126,6 +136,13 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
         method: "POST",
         body: JSON.stringify({ option_index: optionIndex }),
       }),
+    wordbank: () => request<Wordbank>(fetchImpl, authorization, "/api/wordbank"),
+    wordbankTopic: (topicNumber) => request<WordbankTopic>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`),
+    addWordbankTopic: (topicNumber) =>
+      request<WordbankAddResult>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`, { method: "POST" }),
+    settings: () => request<UserSettings>(fetchImpl, authorization, "/api/settings"),
+    updateSettings: (update) =>
+      request<UserSettings>(fetchImpl, authorization, "/api/settings", { method: "PUT", body: JSON.stringify(update) }),
     logout: async () => {
       await send(fetchImpl, authorization, "/api/auth/logout", { method: "POST" });
     },

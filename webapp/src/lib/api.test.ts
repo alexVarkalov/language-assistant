@@ -59,6 +59,26 @@ describe("createApi", () => {
     expect(new Headers(saveInit?.headers).get("Authorization")).toBe("Bearer tok");
   });
 
+  it("browses the wordbank, adds a topic and updates settings", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, {}));
+    const api = createApi(bearerAuth("tok"), fetchImpl);
+
+    await api.wordbank();
+    await api.wordbankTopic(10001);
+    await api.addWordbankTopic(10001);
+    await api.settings();
+    await api.updateSettings({ reminders_per_day: 3 });
+
+    const calls = fetchImpl.mock.calls.map(([url, init]) => [url, init?.method ?? "GET", init?.body]);
+    expect(calls).toEqual([
+      ["/api/wordbank", "GET", undefined],
+      ["/api/wordbank/topics/10001", "GET", undefined],
+      ["/api/wordbank/topics/10001", "POST", undefined],
+      ["/api/settings", "GET", undefined],
+      ["/api/settings", "PUT", '{"reminders_per_day":3}'],
+    ]);
+  });
+
   it("sends Hard as quality 2", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
     const api = createApi(tmaAuth("x"), fetchImpl);

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -38,6 +40,7 @@ async def test_lifespan_builds_services_from_injected_db() -> None:
         assert app.state.user_service is not None
         assert app.state.review_service is not None
         assert app.state.translation_service is not None
+        assert app.state.wordbank_service is None  # no WORDBANK_PATH
         client = app.state.http_client
         assert not client.is_closed
 
@@ -50,3 +53,14 @@ def test_docs_are_disabled() -> None:
     app = create_app(make_settings(), db=object())  # type: ignore[arg-type]
     assert app.docs_url is None
     assert app.openapi_url is None
+
+
+@pytest.mark.asyncio
+async def test_lifespan_loads_the_wordbank_when_configured(tmp_path: Path) -> None:
+    wordbank = tmp_path / "wb.json"
+    words = [{"ru": "я", "foreign": "ja"}]
+    wordbank.write_text(json.dumps([{"title": "Основы", "topics": [{"number": 1, "title": "Я", "words": words}]}]))
+    app = create_app(make_settings(wordbank_path=str(wordbank)), db=AsyncMock())
+
+    async with app.router.lifespan_context(app):
+        assert [section.title for section in app.state.wordbank_service.list_sections()] == ["Основы"]
