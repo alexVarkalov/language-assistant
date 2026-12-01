@@ -27,7 +27,8 @@ for the owner and people they allow. It signs in with a one-time code from the b
 cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
 working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped; phase 2 — Add tab with
 translate + save, `webapi/routes/translations.py` — done; phase 3 — Wordbank and Settings tabs,
-`webapi/routes/wordbank.py` / `settings.py` — done; optional Web Push next): `docs/miniapp/README.md` § "Installed app".
+`webapi/routes/wordbank.py` / `settings.py` — done; phase 4 — Web Push, `webapi/routes/push.py` — done):
+`docs/miniapp/README.md` § "Installed app".
 
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.
@@ -96,12 +97,12 @@ webapi    ─┴─►  services  →  repositories  →  persistence (store mix
   own `Database` in the lifespan; tests inject `AsyncMock` services on `app.state` and drive it with
   `httpx.ASGITransport`.
 - **`services/`** — business logic/orchestration (`UserService`, `TranslationService`, `ReviewService`,
-  `DueNotificationService`, `WordbankService`, `SpeechService`, `AppAuthService`). Take
+  `DueNotificationService`, `WordbankService`, `SpeechService`, `AppAuthService`, `PushService`). Take
   repositories + `Settings` via constructor injection. Never import `telegram`.
 - **`repositories/`** — thin async facades over `Database` store methods, one per aggregate (users, cards,
   pending). Domain-oriented method names, not SQL-oriented.
 - **`persistence/`** — `models.py` (SQLAlchemy ORM, `*Record` suffix), `types.py` (frozen dataclasses returned
-  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`, `AppAuthStore`) each exposing a sync
+  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`, `AppAuthStore`, `PushStore`) each exposing a sync
   `_x_sync` method wrapped by an async `def x` via `asyncio.to_thread`, and `utils.py` for ORM→domain mappers
   (`to_user()`, `to_card()`, `utc_now()`). `db.py`'s `Database` class inherits all store mixins; `init()` runs
   `create_all` plus additive raw-SQL migrations (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) — no Alembic yet.
@@ -110,7 +111,8 @@ The API process loads the wordbank itself (same `WORDBANK_PATH`; `app.state.word
 
 Dependencies are wired in `__main__.py::_post_init` and stashed on `application.bot_data` (`settings`, `db`,
 `http_client`, `user_service`, `translation_service`, `review_service`, `due_notification_service`,
-`app_auth_service` (for `/login`), and `wordbank_service` when `WORDBANK_PATH` is set; the set is pinned by
+`app_auth_service` (for `/login`), `wordbank_service` when `WORDBANK_PATH` is set and `push_service` when
+`VAPID_PRIVATE_KEY` is; the set is pinned by
 `tests/test_main_post_init.py`) — no global singletons. The due-card reminder job (`due_poll`,
 in `handlers/reviews.py`) is registered there via `job_queue.run_repeating`: it
 sends one consolidated "N cards to review → Open app" message per user, and `DueNotificationService`
@@ -118,6 +120,8 @@ sends one consolidated "N cards to review → Open app" message per user, and `D
 (`users.reminders_per_day`, via `/reminders` or the `/menu` picker), which map to fixed local-time slots
 (09:00 / 09:00+19:00 / 09:00+14:00+19:00 in the user's timezone, UTC fallback); a reminder goes out on the
 first poll after a slot if the user has due cards and `users.due_notified_at` is older than that slot.
+With `push_service` set, `due_poll` first tries the user's Web Push subscriptions (installed app,
+`services/push.py` + `vocab_bot/webpush.py`) and sends the Telegram message only when no device accepted it.
 
 ### Conventions worth knowing before editing
 
@@ -168,7 +172,7 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   Never import `telegram` in `services/` or `persistence/`; never import `fastapi` outside `webapi/`. Helpers
   both entry points need live in `services/` (e.g. `user_has_access`, `build_due_card`).
 - **Mini App is mandatory**: `Settings.from_env()` raises without `WEBAPP_URL`; Menu Button, the reminder's
-  "Open in app" button and the `/start` hint are unconditional. Only `WORDBANK_PATH` remains an optional feature.
+  "Open in app" button and the `/start` hint are unconditional. The optional features are `WORDBANK_PATH` and `VAPID_PRIVATE_KEY` (Web Push).
 - **Review direction is earned, not random**: `direction_for_card()` in `services/reviews.py` picks which
   side of a card the queue prompts with, from `Card.repetition` and `Settings.native_lang` (`NATIVE_LANG`,
   one of the pair) — `repetition` 0–2 prompts with the foreign word, 3–5 is random, 6+ prompts with the

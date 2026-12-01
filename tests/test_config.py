@@ -4,6 +4,7 @@ import pytest
 
 from vocab_bot.config import Settings, _parse_user_ids
 from vocab_bot.lang_detect import UnsupportedLanguagePairError
+from vocab_bot.webpush import generate_private_key
 
 
 def test_settings_from_env_happy_path(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -217,4 +218,28 @@ def test_tts_settings_reject_typos(monkeypatch: pytest.MonkeyPatch, name: str, v
     monkeypatch.setenv(name, value)
 
     with pytest.raises(ValueError, match=name):
+        Settings.from_env()
+
+
+def test_push_is_off_without_a_vapid_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.delenv("VAPID_PRIVATE_KEY", raising=False)
+
+    assert Settings.from_env().vapid_private_key is None
+
+
+def test_reads_the_vapid_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+    key = generate_private_key()
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", f" {key} ")
+
+    assert Settings.from_env().vapid_private_key == key
+
+
+@pytest.mark.parametrize("value", ["not-a-key", "AAAA", "-----BEGIN PRIVATE KEY-----"])
+def test_rejects_a_malformed_vapid_key(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.setenv("VAPID_PRIVATE_KEY", value)
+
+    with pytest.raises(ValueError, match="VAPID_PRIVATE_KEY"):
         Settings.from_env()

@@ -12,12 +12,19 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vocab_bot.config import Settings
 from vocab_bot.db import Database
-from vocab_bot.repositories import AppAuthRepository, CardRepository, PendingRepository, UserRepository
+from vocab_bot.repositories import (
+    AppAuthRepository,
+    CardRepository,
+    PendingRepository,
+    PushRepository,
+    UserRepository,
+)
 from vocab_bot.services import (
     AppAuthService,
     ReviewService,
     TranslationService,
     UserService,
+    build_push_service,
     scheduler_from_settings,
 )
 from vocab_bot.services.speech import SpeechService
@@ -28,6 +35,7 @@ from vocab_bot.webapi.routes import (
     auth_router,
     manifest_router,
     me_router,
+    push_router,
     reviews_router,
     settings_router,
     translations_router,
@@ -71,6 +79,8 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
             else None
         )
         app.state.http_client = httpx.AsyncClient()
+        # Same VAPID key as the bot, which sends the reminders; None hides the app's notifications switch.
+        app.state.push_service = build_push_service(settings, PushRepository(database), app.state.http_client)
         try:
             yield
         finally:
@@ -107,6 +117,7 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     app.include_router(manifest_router, prefix="/api")
     app.include_router(me_router, prefix="/api")
+    app.include_router(push_router, prefix="/api")
     app.include_router(reviews_router, prefix="/api")
     app.include_router(translations_router, prefix="/api")
     app.include_router(settings_router, prefix="/api")

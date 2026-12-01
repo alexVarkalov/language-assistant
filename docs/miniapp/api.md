@@ -57,7 +57,8 @@ Current user and deployment facts the UI needs on boot.
   "lang_pair": { "source": "PL", "target": "RU" },
   "due_count": 12,
   "short_review_interval_minutes": 10,
-  "has_wordbank": true
+  "has_wordbank": true,
+  "push_key": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4..."
 }
 ```
 
@@ -66,6 +67,8 @@ Current user and deployment facts the UI needs on boot.
 - `timezone` — IANA name or `"UTC"` when unset (mirrors `format_user_timezone`).
 - `due_count` — number of cards with `next_review_at <= now` for this user.
 - `has_wordbank` — the deployment has `WORDBANK_PATH`; the app shows its Wordbank tab only then.
+- `push_key` — the VAPID public key (base64url, `applicationServerKey`) when the deployment has
+  `VAPID_PRIVATE_KEY`, else `null`; the installed app shows its Notifications switch only then.
 
 ### `GET /api/reviews/queue?limit=50&first=<card_id>`
 
@@ -199,6 +202,22 @@ already has are skipped or enriched, never duplicated) → `{ "topic_title", "ad
 `reminders_per_day` and changes only those, through the same `UserService` setters as `/locale`, `/timezone` and
 `/reminders` (the user row is shared, so the bot follows too); every field is validated before anything is
 written. Errors: `422 invalid_locale`, `422 invalid_timezone`, `422 invalid_reminders`, `422 validation_error`.
+
+### `PUT /api/push/subscription`, `DELETE /api/push/subscription`, `POST /api/push/test`
+
+Notifications for the installed app (Web Push; `services/push.py`, `vocab_bot/webpush.py`). `PUT` takes the
+browser's `PushSubscription.toJSON()` (`{ "endpoint", "keys": { "p256dh", "auth" } }`; `expirationTime` is
+ignored) and stores it for the current user, keyed by endpoint, so a phone that signs in to another account
+moves over → `204`. `DELETE` takes `{ "endpoint" }` and removes only the current user's row → `204`. `POST
+/api/push/test` sends "Notifications work" to every device of the user → `{ "delivered": n }` (devices the
+push services accepted it for). Only endpoints of the browser push services are accepted (FCM, Mozilla,
+WNS, Apple; https, port 443), since the server POSTs to them. Errors: `404 push_disabled` (no
+`VAPID_PRIVATE_KEY`), `422 invalid_subscription`, `422 validation_error`.
+
+Reminders: when `due_poll` (bot process) finds a user due, it first tries their subscriptions; if at least
+one device accepts, no Telegram message is sent, otherwise the usual one goes out. A `404`/`410` from a push
+service deletes that subscription. The app re-sends its subscription on every start (`syncPush`), which
+covers rotated endpoints and a changed VAPID key.
 
 ### `POST /api/auth/login` (no auth)
 

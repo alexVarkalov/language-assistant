@@ -12,6 +12,7 @@ from vocab_bot.persistence.app_auth import AppAuthStore
 from vocab_bot.persistence.cards import CardStore
 from vocab_bot.persistence.models import Base
 from vocab_bot.persistence.pending import PendingStore
+from vocab_bot.persistence.push import PushStore
 from vocab_bot.persistence.users import UserStore
 
 __all__ = ["BotUser", "Card", "Database", "PendingTranslation", "database_lifecycle"]
@@ -24,7 +25,7 @@ SCHEMA_LOCK_KEY = 0x766F6361  # "voca"
 TELEGRAM_ID_COLUMNS = (("users", "telegram_id"), ("cards", "user_id"), ("pending", "user_id"))
 
 
-class Database(UserStore, PendingStore, CardStore, AppAuthStore):
+class Database(UserStore, PendingStore, CardStore, AppAuthStore, PushStore):
     """PostgreSQL persistence via SQLAlchemy ORM; public methods stay async."""
 
     def __init__(self, url: str) -> None:

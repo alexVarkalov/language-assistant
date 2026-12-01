@@ -31,9 +31,17 @@ from telegram.ext import Application
 
 from vocab_bot import __main__ as main_module
 from vocab_bot.config import Settings
-from vocab_bot.services import AppAuthService, DueNotificationService, ReviewService, TranslationService, UserService
+from vocab_bot.services import (
+    AppAuthService,
+    DueNotificationService,
+    PushService,
+    ReviewService,
+    TranslationService,
+    UserService,
+)
 from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.webapi.app import create_app
+from vocab_bot.webpush import generate_private_key
 
 
 def _settings() -> Settings:
@@ -149,6 +157,28 @@ async def test_post_init_adds_the_wordbank_service_when_a_wordbank_is_configured
         assert isinstance(app.bot_data["wordbank_service"], WordbankService)
     finally:
         await app.bot_data["http_client"].aclose()
+
+
+@pytest.mark.asyncio
+async def test_post_init_skips_the_push_service_without_a_vapid_key(application: Application) -> None:
+    assert "push_service" not in application.bot_data
+
+
+@pytest.mark.asyncio
+async def test_both_entry_points_build_the_push_service_with_the_same_key() -> None:
+    """The bot sends the reminders, the API hands the public key to the browser: they must agree."""
+    settings = dataclasses.replace(_settings(), vapid_private_key=generate_private_key())
+    api = create_app(settings, db=AsyncMock())
+    async with api.router.lifespan_context(api):
+        from_api = api.state.push_service
+
+    bot = await _build_application(settings)
+    try:
+        from_bot = bot.bot_data["push_service"]
+        assert isinstance(from_bot, PushService) and isinstance(from_api, PushService)
+        assert from_bot.public_key == from_api.public_key
+    finally:
+        await bot.bot_data["http_client"].aclose()
 
 
 @pytest.mark.asyncio

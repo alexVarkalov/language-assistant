@@ -38,6 +38,8 @@ class MeResponse(BaseModel):
     due_count: int
     short_review_interval_minutes: int
     has_wordbank: bool = False  # the app shows its Words tab only when this deployment has WORDBANK_PATH
+    # VAPID public key (applicationServerKey) when this deployment sends Web Push; None hides the switch.
+    push_key: str | None = None
 
 
 class CardDetails(BaseModel):
@@ -235,3 +237,23 @@ class SettingsUpdate(BaseModel):
     locale: str | None = Field(default=None, max_length=8)
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     reminders_per_day: int | None = None
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=256)
+    auth: str = Field(min_length=1, max_length=256)
+
+
+class PushSubscriptionIn(BaseModel):
+    """`PushSubscription.toJSON()` from the browser (expirationTime is ignored)."""
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+    keys: PushKeys
+
+
+class PushUnsubscribe(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
+class PushTestResponse(BaseModel):
+    delivered: int  # devices the push services accepted the test for

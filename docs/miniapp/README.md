@@ -53,17 +53,25 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
   Settings: reload each time, since the bot's `/menu` may have changed them).
   Every new screen must work in both modes; `createApi()` takes the full
   `Authorization` value (`tmaAuth()` / `bearerAuth()`), so API calls are mode-agnostic.
-- **No service worker** on purpose: the Mini App is served from the same origin, and a cached shell could keep
-  stale builds alive inside Telegram. Revisit only together with a cache-busting strategy.
+- **Service worker only for notifications** (`webapp/public/sw.js`, phase 4): it handles `push` and
+  `notificationclick` and has **no `fetch` handler and no cache**, so builds can never go stale. It is
+  registered only in installed mode (`lib/push.ts`, `updateViaCache: "none"` because nginx caches `*.js` for
+  30 days); Telegram's webview never gets one. Do not add offline caching to it without a cache-busting
+  strategy.
+- **Notifications** (phase 4): Settings → Notifications (installed mode, only when `/api/me` gives a `push_key`)
+  subscribes the browser and `PUT`s it to `/api/push/subscription`. While a user has a device that accepts
+  pushes, reminders go there **instead of** Telegram; when none does (all expired, push service down), Telegram
+  again. Sign out (or a lost session) unsubscribes the device first. iPhone: iOS 16.4+, and only from the
+  Home Screen app, not Safari. Per deployment `VAPID_PRIVATE_KEY` in `.env` (`scripts/generate_vapid_key.py`).
 
 | Phase | Scope | State |
 |---|---|---|
 | 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
 | 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
 | 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings | **Done**, 2026-12-02 |
-| 4 | Optional Web Push (VAPID, `pywebpush`, subscriptions table, `DueNotificationService` picks the channel); iOS 16.4+ only for installed apps | Optional |
+| 4 | Web Push: `VAPID_PRIVATE_KEY`, `push_subscriptions` table, `PUT`/`DELETE /api/push/subscription`, `POST /api/push/test`, `sw.js`, Settings → Notifications; `due_poll` pushes first and falls back to Telegram | **Done**, 2026-12-02 |
 
-Telegram reminders keep working meanwhile; their "Open in app" button opens the Mini App, not the installed app.
+Users without notifications on keep getting Telegram reminders; their "Open in app" button opens the Mini App, not the installed app.
 
 ## Decisions (2026-09-13)
 

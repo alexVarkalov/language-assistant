@@ -162,6 +162,11 @@ WEBAPP_URL=https://vocab.example.com
 WEBAPP_API_HOST=127.0.0.1
 WEBAPP_API_PORT=8080
 WEBAPP_INITDATA_MAX_AGE=86400
+
+# Optional: notifications for the installed app (Web Push). One key per deployment, a secret like the
+# others: `uv run python scripts/generate_vapid_key.py >> .env`. Restart both services after adding it.
+# Changing it later makes every phone re-subscribe on its next app start (Telegram reminders meanwhile).
+VAPID_PRIVATE_KEY=...
 ```
 
 `WEBAPP_URL` is required (the bot refuses to start without it), so set it now even though the URL only

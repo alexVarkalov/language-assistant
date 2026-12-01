@@ -74,3 +74,12 @@ class BotUser:
     last_seen_at: datetime
     due_notified_at: datetime | None = None
     reminders_per_day: int = DEFAULT_REMINDERS_PER_DAY
+
+
+@dataclass(frozen=True)
+class PushSubscription:
+    """A browser's Web Push subscription (the installed app's notifications): where to POST and its keys."""
+
+    endpoint: str
+    p256dh: str
+    auth: str

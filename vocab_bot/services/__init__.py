@@ -7,6 +7,7 @@ from vocab_bot.services.notifications import (
     should_notify,
 )
 from vocab_bot.services.orientation import CardSides, canonical_sides
+from vocab_bot.services.push import InvalidSubscription, PushService, build_push_service
 from vocab_bot.services.reviews import (
     DueCard,
     GradeResult,
@@ -27,12 +28,15 @@ __all__ = [
     "DueNotificationService",
     "DueSummary",
     "GradeResult",
+    "InvalidSubscription",
     "LoginResult",
+    "PushService",
     "ReviewService",
     "TooManyLoginAttempts",
     "TranslationService",
     "UserService",
     "build_due_card",
+    "build_push_service",
     "canonical_sides",
     "direction_for_card",
     "latest_slot_passed",

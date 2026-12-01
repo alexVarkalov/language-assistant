@@ -29,6 +29,27 @@ describe("createApi", () => {
     expect(fetchImpl.mock.calls[1]![0]).toBe("/api/reviews/queue?limit=50");
   });
 
+  it("subscribes, unsubscribes and tests notifications", async () => {
+    const fetchImpl = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(jsonResponse(200, { delivered: 1 }));
+    const api = createApi(bearerAuth("tok"), fetchImpl);
+    const subscription = { endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: "p", auth: "a" } };
+
+    await api.subscribePush(subscription);
+    await api.unsubscribePush("https://fcm.googleapis.com/x");
+    expect(await api.testPush()).toEqual({ delivered: 1 });
+
+    const calls = fetchImpl.mock.calls.map(([url, init]) => [url, init?.method, init?.body]);
+    expect(calls).toEqual([
+      ["/api/push/subscription", "PUT", JSON.stringify(subscription)],
+      ["/api/push/subscription", "DELETE", JSON.stringify({ endpoint: "https://fcm.googleapis.com/x" })],
+      ["/api/push/test", "POST", undefined],
+    ]);
+  });
+
   it("posts a JSON grade body", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
     const api = createApi(tmaAuth("x"), fetchImpl);

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 from dataclasses import dataclass
 
@@ -58,6 +60,9 @@ class Settings:
     tts_provider: str = "edge"
     tts_voices: tuple[tuple[str, str], ...] = ()
     tts_cache_dir: str = "data/tts"
+    # Web Push to the installed app (vocab_bot/webpush.py): the VAPID private key, base64url of the raw
+    # 32-byte P-256 scalar (scripts/generate_vapid_key.py). None = no push; reminders go to Telegram only.
+    vapid_private_key: str | None = None
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -137,6 +142,7 @@ class Settings:
             raise ValueError(msg)
         tts_voices = _voices_env()
         tts_cache_dir = os.environ.get("TTS_CACHE_DIR", "").strip() or "data/tts"
+        vapid_private_key = _vapid_env()
 
         return cls(
             bot_token=token,
@@ -162,6 +168,7 @@ class Settings:
             tts_provider=tts_provider,
             tts_voices=tts_voices,
             tts_cache_dir=tts_cache_dir,
+            vapid_private_key=vapid_private_key,
         )
 
 
@@ -210,6 +217,20 @@ def _voices_env() -> tuple[tuple[str, str], ...]:
             raise ValueError(msg)
         voices.append((lang.strip().upper(), voice.strip()))
     return tuple(voices)
+
+
+def _vapid_env() -> str | None:
+    raw = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if not raw:
+        return None
+    try:
+        decoded = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+    except binascii.Error, ValueError:
+        decoded = b""
+    if len(decoded) != 32:
+        msg = "VAPID_PRIVATE_KEY must be base64url of a raw 32-byte key (scripts/generate_vapid_key.py makes one)"
+        raise ValueError(msg)
+    return raw
 
 
 def _int_env(name: str, *, default: int, minimum: int) -> int:

@@ -17,6 +17,17 @@ export interface Me {
   short_review_interval_minutes: number;
   // Whether this deployment has a wordbank (the Words tab); absent on servers older than the app.
   has_wordbank?: boolean;
+  // VAPID public key when the deployment sends notifications to the installed app; absent/null = none.
+  push_key?: string | null;
+}
+
+export interface PushSubscriptionBody {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface PushTestResult {
+  delivered: number;
 }
 
 export interface QueueCard {

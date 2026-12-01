@@ -9,7 +9,14 @@ from fastapi import Depends, Request
 
 from vocab_bot.config import Settings
 from vocab_bot.persistence import BotUser
-from vocab_bot.services import AppAuthService, ReviewService, TranslationService, UserService, user_has_access
+from vocab_bot.services import (
+    AppAuthService,
+    PushService,
+    ReviewService,
+    TranslationService,
+    UserService,
+    user_has_access,
+)
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.webapi.auth import InitDataError, parse_and_validate_init_data
@@ -57,6 +64,11 @@ def get_http_client(request: Request) -> httpx.AsyncClient:
 def get_wordbank_service(request: Request) -> WordbankService | None:
     """None when the deployment has no WORDBANK_PATH."""
     return getattr(request.app.state, "wordbank_service", None)
+
+
+def get_push_service(request: Request) -> PushService | None:
+    """None when the deployment has no VAPID_PRIVATE_KEY (no notifications to the installed app)."""
+    return getattr(request.app.state, "push_service", None)
 
 
 def get_speech_service(request: Request) -> SpeechService | None:
@@ -121,6 +133,7 @@ CurrentUser = Annotated[BotUser, Depends(get_current_user)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 ReviewServiceDep = Annotated[ReviewService, Depends(get_review_service)]
 AppAuthServiceDep = Annotated[AppAuthService, Depends(get_app_auth_service)]
+PushServiceDep = Annotated[PushService | None, Depends(get_push_service)]
 SpeechServiceDep = Annotated[SpeechService | None, Depends(get_speech_service)]
 TranslationServiceDep = Annotated[TranslationService, Depends(get_translation_service)]
 HttpClientDep = Annotated[httpx.AsyncClient, Depends(get_http_client)]

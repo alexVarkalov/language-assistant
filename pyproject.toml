@@ -10,6 +10,7 @@ dependencies = [
     "psycopg",
     "fsrs>=6",
     "edge-tts>=7",
+    "pywebpush>=2,<3",
 ]
 
 [project.optional-dependencies]

@@ -145,3 +145,20 @@ class AppSessionRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PushSubscriptionRecord(Base):
+    """
+    A browser subscribed to the installed app's notifications. The endpoint is the key: signing in to
+    another account on the same phone moves the subscription to that account.
+    """
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (Index("idx_push_subscriptions_user", "user_id"),)
+
+    endpoint: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    p256dh: Mapped[str] = mapped_column(String, nullable=False)
+    auth: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

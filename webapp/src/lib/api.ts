@@ -4,6 +4,8 @@ import type {
   KnownResponse,
   LoginResponse,
   Me,
+  PushSubscriptionBody,
+  PushTestResult,
   Quality,
   QueueResponse,
   SavedCard,
@@ -42,6 +44,9 @@ export interface Api {
   addWordbankTopic(topicNumber: number): Promise<WordbankAddResult>;
   settings(): Promise<UserSettings>;
   updateSettings(update: SettingsUpdate): Promise<UserSettings>;
+  subscribePush(subscription: PushSubscriptionBody): Promise<void>;
+  unsubscribePush(endpoint: string): Promise<void>;
+  testPush(): Promise<PushTestResult>;
   logout(): Promise<void>;
 }
 
@@ -143,6 +148,19 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
     settings: () => request<UserSettings>(fetchImpl, authorization, "/api/settings"),
     updateSettings: (update) =>
       request<UserSettings>(fetchImpl, authorization, "/api/settings", { method: "PUT", body: JSON.stringify(update) }),
+    subscribePush: async (subscription) => {
+      await send(fetchImpl, authorization, "/api/push/subscription", {
+        method: "PUT",
+        body: JSON.stringify(subscription),
+      });
+    },
+    unsubscribePush: async (endpoint) => {
+      await send(fetchImpl, authorization, "/api/push/subscription", {
+        method: "DELETE",
+        body: JSON.stringify({ endpoint }),
+      });
+    },
+    testPush: () => request<PushTestResult>(fetchImpl, authorization, "/api/push/test", { method: "POST" }),
     logout: async () => {
       await send(fetchImpl, authorization, "/api/auth/logout", { method: "POST" });
     },

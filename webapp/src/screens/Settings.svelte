@@ -3,6 +3,7 @@
 
   import { ApiError, type Api } from "../lib/api";
   import { t, type MessageKey } from "../lib/i18n";
+  import { disablePush, enablePush, pushState, type PushState } from "../lib/push";
   import type { LangPair, Locale, SettingsUpdate, UserSettings } from "../lib/types";
 
   interface Props {
@@ -13,12 +14,13 @@
     active: boolean;
     // Saved settings, so the parent can switch the app's language and time zone at once.
     onchange: (settings: UserSettings) => void;
-    // Installed app only.
+    // Installed app only: the server's VAPID key when it sends notifications (null: no switch at all).
+    pushKey?: string | null;
     onlogout?: () => void;
     onauthlost?: () => void;
   }
 
-  let { api, locale, langPair, active, onchange, onlogout, onauthlost }: Props = $props();
+  let { api, locale, langPair, active, onchange, pushKey = null, onlogout, onauthlost }: Props = $props();
 
   const LOCALE_NAMES: Record<string, string> = { en: "English", ru: "Русский" };
 
@@ -26,6 +28,9 @@
   let busy = $state(false);
   let status = $state("");
   let error = $state("");
+  let push = $state<PushState | null>(null);
+  let pushBusy = $state(false);
+  let pushStatus = $state("");
 
   const deviceZone = (() => {
     try {
@@ -43,7 +48,11 @@
   })();
 
   $effect(() => {
-    if (active) untrack(() => void load());
+    if (!active) return;
+    untrack(() => {
+      void load();
+      if (pushKey !== null) void pushState().then((state) => (push = state));
+    });
   });
 
   function fail(failure: unknown, prefix: MessageKey | null): void {
@@ -78,6 +87,41 @@
       fail(failure, "settings_failed");
     } finally {
       busy = false;
+    }
+  }
+
+  async function togglePush(on: boolean): Promise<void> {
+    if (pushKey === null || pushBusy) return;
+    pushBusy = true;
+    pushStatus = "";
+    error = "";
+    try {
+      if (on) {
+        push = await enablePush(api, pushKey);
+      } else {
+        await disablePush(api);
+        push = "off";
+      }
+    } catch (failure) {
+      fail(failure, "push_failed");
+      push = await pushState();
+    } finally {
+      pushBusy = false;
+    }
+  }
+
+  async function testPush(): Promise<void> {
+    if (pushBusy) return;
+    pushBusy = true;
+    pushStatus = "";
+    error = "";
+    try {
+      const { delivered } = await api.testPush();
+      pushStatus = t(locale, delivered > 0 ? "push_test_sent" : "push_test_none");
+    } catch (failure) {
+      fail(failure, "push_failed");
+    } finally {
+      pushBusy = false;
     }
   }
 
@@ -157,6 +201,29 @@
       {/if}
       <p class="hint">{t(locale, "settings_timezone_hint")}</p>
     </section>
+
+    {#if pushKey !== null && push !== null}
+      <section>
+        <h3>{t(locale, "push_title")}</h3>
+        {#if push === "on"}
+          <p class="hint">✓ {t(locale, "push_on")}</p>
+          <div class="choices">
+            <button class="choice" disabled={pushBusy} onclick={() => void testPush()}>{t(locale, "push_test")}</button>
+            <button class="choice" disabled={pushBusy} onclick={() => void togglePush(false)}>
+              {t(locale, "push_disable")}
+            </button>
+          </div>
+        {:else if push === "off"}
+          <button disabled={pushBusy} onclick={() => void togglePush(true)}>{t(locale, "push_enable")}</button>
+          <p class="hint">{t(locale, "push_off_hint")}</p>
+        {:else if push === "denied"}
+          <p class="hint">{t(locale, "push_denied")}</p>
+        {:else}
+          <p class="hint">{t(locale, "push_unsupported")}</p>
+        {/if}
+        {#if pushStatus}<p class="hint" aria-live="polite">{pushStatus}</p>{/if}
+      </section>
+    {/if}
 
     <p class="status" aria-live="polite">
       {#if error}<span class="error">{error}</span>{:else}{status}{/if}

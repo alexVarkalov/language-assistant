@@ -11,13 +11,20 @@ from vocab_bot.config import Settings, load_dotenv_if_present
 from vocab_bot.db import Database
 from vocab_bot.handlers import due_poll, register_handlers
 from vocab_bot.i18n import DEFAULT_LOCALE, t
-from vocab_bot.repositories import AppAuthRepository, CardRepository, PendingRepository, UserRepository
+from vocab_bot.repositories import (
+    AppAuthRepository,
+    CardRepository,
+    PendingRepository,
+    PushRepository,
+    UserRepository,
+)
 from vocab_bot.services import (
     AppAuthService,
     DueNotificationService,
     ReviewService,
     TranslationService,
     UserService,
+    build_push_service,
     scheduler_from_settings,
 )
 from vocab_bot.services.wordbank import WordbankService
@@ -65,6 +72,9 @@ async def _post_init(application: Application) -> None:
         sections = load_wordbank(settings.wordbank_path)
         application.bot_data["wordbank_service"] = WordbankService(sections, card_repo, settings)
     application.bot_data["app_auth_service"] = AppAuthService(AppAuthRepository(db))
+    push_service = build_push_service(settings, PushRepository(db), application.bot_data["http_client"])
+    if push_service is not None:
+        application.bot_data["push_service"] = push_service
     application.bot_data["due_notification_service"] = DueNotificationService(
         card_repo,
         user_repo,

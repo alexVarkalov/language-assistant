@@ -3,6 +3,7 @@
 
   import { ApiError, bearerAuth, createApi, tmaAuth, type Api } from "./lib/api";
   import { t } from "./lib/i18n";
+  import { disablePush, registerWorker, setBadge, syncPush } from "./lib/push";
   import { browserLocale, clearToken, loadToken, saveToken } from "./lib/session";
   import { getWebApp } from "./lib/telegram";
   import type { Locale, Me, QueueResponse, UserSettings } from "./lib/types";
@@ -46,6 +47,8 @@
       return;
     }
     installed = true;
+    // Outside Telegram only: the worker shows the reminders (Web Push), see lib/push.ts.
+    void registerWorker();
     locale = browserLocale();
     const token = loadToken();
     if (token === null) {
@@ -62,10 +65,14 @@
     if (api === null) return;
     if (!quiet) screen = "loading";
     try {
+      const firstLoad = me === null;
       me = await api.me();
       locale = me.locale;
+      if (installed && firstLoad && me.push_key) void syncPush(api, me.push_key);
       queue = await api.queue(50, firstCardId);
       screen = queue.cards.length === 0 ? "done" : "review";
+      // The home-screen badge a reminder set: the number still due, or none.
+      if (installed) setBadge(queue.cards.length === 0 ? 0 : queue.total_due);
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
         screen = "blocked";
@@ -89,6 +96,9 @@
   }
 
   function signedOut(): void {
+    // The session is gone (or the user signed out): this device must stop getting someone's reminders.
+    void disablePush(null).catch(() => {});
+    setBadge(0);
     clearToken();
     api = null;
     me = null;
@@ -98,6 +108,11 @@
   }
 
   async function logout(): Promise<void> {
+    try {
+      await disablePush(api);
+    } catch {
+      // the local unsubscribe in signedOut() still happens
+    }
     try {
       await api?.logout();
     } catch {
@@ -178,6 +193,7 @@
       langPair={me.lang_pair}
       active={tab === "settings"}
       onchange={settingsChanged}
+      pushKey={installed ? (me.push_key ?? null) : null}
       onlogout={installed ? () => void logout() : undefined}
       onauthlost={installed ? signedOut : undefined}
     />

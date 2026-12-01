@@ -109,3 +109,36 @@ async def test_due_poll_marks_unreachable_user_as_notified(error: Exception) -> 
     await due_poll(context)
 
     notifier.mark_notified.assert_awaited_once_with(10)
+
+
+@pytest.mark.asyncio
+async def test_due_poll_sends_a_push_instead_of_a_message_when_a_device_takes_it() -> None:
+    context = _ctx("https://vocab.example.com")
+    notifier = context.application.bot_data["due_notification_service"]
+    pushed, unpushed = make_user(telegram_id=10), make_user(telegram_id=11)
+    notifier.collect.return_value = [DueSummary(user=pushed, due_count=3), DueSummary(user=unpushed, due_count=2)]
+    push_service = AsyncMock()
+    # One device took user 10's reminder; user 11 has no subscriptions (or none worked).
+    push_service.notify_due.side_effect = lambda user, count: 1 if user.telegram_id == 10 else 0
+    context.application.bot_data["push_service"] = push_service
+
+    await due_poll(context)
+
+    assert [c.kwargs["chat_id"] for c in context.bot.send_message.await_args_list] == [11]
+    assert [c.args[0] for c in notifier.mark_notified.await_args_list] == [10, 11]
+    push_service.notify_due.assert_any_await(pushed, 3)
+
+
+@pytest.mark.asyncio
+async def test_due_poll_falls_back_to_telegram_when_push_raises() -> None:
+    context = _ctx("https://vocab.example.com")
+    notifier = context.application.bot_data["due_notification_service"]
+    notifier.collect.return_value = [DueSummary(user=make_user(telegram_id=10), due_count=1)]
+    push_service = AsyncMock()
+    push_service.notify_due.side_effect = RuntimeError("db down")
+    context.application.bot_data["push_service"] = push_service
+
+    await due_poll(context)
+
+    context.bot.send_message.assert_awaited_once()
+    notifier.mark_notified.assert_awaited_once_with(10)

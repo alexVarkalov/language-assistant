@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -27,6 +29,7 @@ async def test_me_returns_user_and_deployment_facts(app: FastAPI) -> None:
         "due_count": 12,
         "short_review_interval_minutes": 10,
         "has_wordbank": False,
+        "push_key": None,
     }
     app.state.review_service.count_due_for_user.assert_awaited_once_with(user_id=123)
 
@@ -55,3 +58,15 @@ async def test_me_defaults_timezone_to_utc_and_locale_from_language_code(app: Fa
 
     assert body["timezone"] == "UTC"
     assert body["locale"] == "ru"
+
+
+@pytest.mark.asyncio
+async def test_me_gives_the_push_key_when_the_deployment_sends_notifications(app: FastAPI) -> None:
+    app.state.user_service.record_seen.return_value = make_user()
+    app.state.review_service.count_due_for_user.return_value = 0
+    app.state.push_service = SimpleNamespace(public_key="BPublicKey")
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/me", headers=auth_header())
+
+    assert response.json()["push_key"] == "BPublicKey"
