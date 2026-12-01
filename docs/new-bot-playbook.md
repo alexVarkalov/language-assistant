@@ -284,7 +284,9 @@ Copy verbatim, then rename the package:
 - `webapi/app.py`: `create_app(settings, db=None)`; `docs_url=None, redoc_url=None, openapi_url=None`;
   `/api/health`; routers under `/api`.
 - `webapp/src/lib/telegram.ts` (typed `window.Telegram.WebApp` access, haptics), `api.ts` (fetch wrapper
-  that adds the `tma` header), `i18n.ts`, screens `NotInTelegram`, `Blocked`.
+  that adds the `tma` header), `i18n.ts`, screens `NotInTelegram`, `Blocked`. (This repo has since added
+  sign-in outside Telegram — bearer sessions from a bot `/login` code, `Login` screen — see
+  `docs/miniapp/README.md` § "Installed app"; copy that too if the new bot should be installable.)
 
 Adapt: routes, schemas, screens. Rules:
 

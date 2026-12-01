@@ -25,7 +25,8 @@ for the owner and people they allow. It signs in with a one-time code from the b
 `Authorization: Bearer <token>` instead of `tma <initData>` (`services/app_auth.py`, tables `login_codes` /
 `app_sessions`; details in `docs/miniapp/api.md`). The account is the same Telegram user, so access control,
 cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
-working in every change to `webapi/` and `webapp/`.
+working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped, translate/wordbank/settings
+screens next): `docs/miniapp/README.md` § "Installed app".
 
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.
@@ -87,24 +88,27 @@ webapi    ─┴─►  services  →  repositories  →  persistence (store mix
   `register_handlers(application)` — that's the single source of truth for commands/callbacks wired up.
 - **`webapi/`** — the Mini App's HTTP entry point (FastAPI), a *sibling* of `handlers/`, not a layer above
   it. `auth.py` validates Telegram `initData` (pure, no FastAPI), `deps.py` turns it into a `BotUser` via
-  `UserService.record_seen()` + `user_has_access()`, routes call one service method and return a pydantic
+  `UserService.record_seen()` + `user_has_access()` — or, for `Authorization: Bearer <token>` from the
+  installed app, via `AppAuthService.user_for_token()` + `UserService.get_user()` + the same access check;
+  `CurrentUser` hides which one it was, so new routes need nothing extra. Routes call one service method and return a pydantic
   schema. Never imports `handlers/` (that tree imports `telegram`). `create_app(settings, db=...)` builds its
   own `Database` in the lifespan; tests inject `AsyncMock` services on `app.state` and drive it with
   `httpx.ASGITransport`.
 - **`services/`** — business logic/orchestration (`UserService`, `TranslationService`, `ReviewService`,
-  `DueNotificationService`). Take
+  `DueNotificationService`, `WordbankService`, `SpeechService`, `AppAuthService`). Take
   repositories + `Settings` via constructor injection. Never import `telegram`.
 - **`repositories/`** — thin async facades over `Database` store methods, one per aggregate (users, cards,
   pending). Domain-oriented method names, not SQL-oriented.
 - **`persistence/`** — `models.py` (SQLAlchemy ORM, `*Record` suffix), `types.py` (frozen dataclasses returned
-  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`) each exposing a sync
+  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`, `AppAuthStore`) each exposing a sync
   `_x_sync` method wrapped by an async `def x` via `asyncio.to_thread`, and `utils.py` for ORM→domain mappers
   (`to_user()`, `to_card()`, `utc_now()`). `db.py`'s `Database` class inherits all store mixins; `init()` runs
   `create_all` plus additive raw-SQL migrations (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) — no Alembic yet.
 
 Dependencies are wired in `__main__.py::_post_init` and stashed on `application.bot_data` (`settings`, `db`,
-`http_client`, `user_service`, `translation_service`, `review_service`, `due_notification_service`, and
-`wordbank_service` when `WORDBANK_PATH` is set) — no global singletons. The due-card reminder job (`due_poll`,
+`http_client`, `user_service`, `translation_service`, `review_service`, `due_notification_service`,
+`app_auth_service` (for `/login`), and `wordbank_service` when `WORDBANK_PATH` is set; the set is pinned by
+`tests/test_main_post_init.py`) — no global singletons. The due-card reminder job (`due_poll`,
 in `handlers/reviews.py`) is registered there via `job_queue.run_repeating`: it
 sends one consolidated "N cards to review → Open app" message per user, and `DueNotificationService`
 (`services/notifications.py`) owns the who/when: each user picks 1, 2 or 3 reminders a day
@@ -138,6 +142,14 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   (`build.py`: coordinate-based PDF parsing + Wiktionary check + DeepL examples + LLM-picked Russian per sense,
   all cached in `data/`; `export_wordbank.py` → `data/ru_de_goethe.json`). Needs `--extra wordbank`
   (pdfplumber). PDFs, caches and outputs are copyrighted derivatives: `data/` only, never committed.
+- **No bot error handler**: an exception in a handler is logged by PTB as ERROR ("No error handlers are
+  registered") and the user gets **no reply at all** — that is how the first `/login` bug looked. Check the
+  bot's journal when "the bot did not answer".
+- **`rowcount` lies for ORM-enabled inserts**: under psycopg, `session.execute(pg_insert(SomeRecord)...)` reports
+  `rowcount == -1` even when a row was inserted. To learn whether `ON CONFLICT DO NOTHING` inserted, add
+  `.returning(...)` and test `.first() is not None` (see `persistence/app_auth.py`). `FakeSession` cannot catch
+  this (it fakes `rowcount` and `first()`; set `execute_first` for `RETURNING` rows), so exercise new SQL
+  against a real database on the droplet before calling it done.
 - **HTML replies**: `reply_html`/`edit_message_text(parse_mode=HTML)`; escape dynamic content with `html.escape()`.
 - **Timestamps**: always UTC-aware (`datetime.now(tz=UTC)`); user timezone stored as IANA string, converted for
   display with `zoneinfo.ZoneInfo`.
@@ -206,6 +218,10 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   from `.env`.
 - **Backups**: nightly `pg_dump` of every database via cron on the droplet (`/home/app/backups`, 30-day
   retention) plus weekly Droplet snapshots. Restore path is in `deployment.md` §10.
+- **Bot command menus are not set by code**: the `/` menu of each bot is configured by hand (BotFather or
+  `setMyCommands`). A new command works without it but is not suggested; `/login` is not in the menus yet.
+- **Frontend deploy**: `webapp/public/` (PWA icons) is copied into `dist/` by Vite; rsync `webapp/dist/` to
+  **all three** site roots (`/var/www/vocab`, `/var/www/vocab-ru-en`, `/var/www/vocab-ru-de`).
 - **Local dev has no Postgres**: unit tests are mock/fake based (see table below); anything DB-related is
   verified on the droplet after deploy (`journalctl -u <service>`, `/api/health`).
 
@@ -221,7 +237,7 @@ approach:
 | `repositories/` | mock `Database` or fake-backed store |
 | `services/` | mock repositories |
 | `handlers/` | `AsyncMock` services, `SimpleNamespace` fake `Update`/`Context` |
-| `webapi/` | `tests/webapi/conftest.py`: `make_init_data()` builds signed `initData`; `app` fixture = `create_app()` with `AsyncMock` services on `app.state`; requests via `httpx.AsyncClient(transport=ASGITransport(app))` |
+| `webapi/` | `tests/webapi/conftest.py`: `make_init_data()` builds signed `initData`; `app` fixture = `create_app()` with `AsyncMock` services on `app.state` (incl. `app_auth_service`; for Bearer requests set `user_for_token` + `user_service.get_user`, see `test_routes_auth.py`); requests via `httpx.AsyncClient(transport=ASGITransport(app))` |
 | `srs.py`, `lang_detect.py`, `wordbank.py` and other pure logic | plain unit tests, no mocks |
 
 Async tests use `@pytest.mark.asyncio`. Shared fixtures/factories live in `tests/helpers.py` (`make_user()`).

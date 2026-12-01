@@ -33,6 +33,33 @@ banner listing what has since been superseded. `api.md` and `deployment.md` are 
 - Frontend: each card mounts fresh (`{#key card.id}`) so the previous card's un-flip never shows the next answer.
 - A second deployment (RU↔EN) runs on the same host — see "Second language pair" in deployment.md.
 
+## Installed app (PWA), 2026-12-01
+
+The same frontend can be added to a phone's home screen and used **without Telegram**, by the owner and the
+people they allow. Not meant for app stores (the wordbanks are copyrighted; Edge TTS and the DeepL free tier
+are fine only for personal use), so no Capacitor/native build, no e-mail accounts, no Sign in with Apple.
+
+- **Sign-in**: bot `/login` → 6-digit one-time code → `POST /api/auth/login` → bearer token (see
+  [api.md](api.md) § Authentication). A magic link was rejected because an installed iOS web app does not share
+  storage with Safari; the Telegram Login Widget because popups are unreliable in standalone mode.
+- **One install per language pair**: each deployment keeps its own host and database; the manifest
+  (`GET /api/manifest.webmanifest`) names the app "Vocab DE" etc. No multi-pair backend.
+- **Frontend rule**: `App.svelte` boots in Telegram mode when `initData` is non-empty, otherwise in installed
+  mode (token in `localStorage` via `lib/session.ts`, `Login` screen, Refresh/Sign out on `Done`, queue
+  reloaded on `visibilitychange`). Every new screen must work in both modes; `createApi()` takes the full
+  `Authorization` value (`tmaAuth()` / `bearerAuth()`), so API calls are mode-agnostic.
+- **No service worker** on purpose: the Mini App is served from the same origin, and a cached shell could keep
+  stale builds alive inside Telegram. Revisit only together with a cache-busting strategy.
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
+| 2 | Translate + save in the app: `POST /api/translate`, `POST /api/cards` (through `canonical_sides` + `upsert`, like the chat), translate screen, bottom navigation | Planned |
+| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics), `POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (reminders per day, timezone) | Planned |
+| 4 | Optional Web Push (VAPID, `pywebpush`, subscriptions table, `DueNotificationService` picks the channel); iOS 16.4+ only for installed apps | Optional |
+
+Telegram reminders keep working meanwhile; their "Open in app" button opens the Mini App, not the installed app.
+
 ## Decisions (2026-09-13)
 
 | Decision | Choice | Why / alternatives considered |
@@ -41,7 +68,7 @@ banner listing what has since been superseded. `api.md` and `deployment.md` are 
 | Backend API | **FastAPI + uvicorn**, new package `vocab_bot/webapi/` | Async, pydantic schemas map 1:1 onto the frozen dataclasses in `persistence/types.py`. Same repo, same `Settings`, same services. |
 | Process model | **Separate process** (`vocab-bot-api` entry point), not embedded in the bot's asyncio loop | Avoids fighting `Application.run_polling()`; bot and API can be restarted independently. Both connect to the same Postgres. |
 | Hosting | **Dedicated VPS** | Telegram requires a public HTTPS URL for `web_app` buttons. The home Raspberry Pi has no public HTTPS; a tunnel was rejected in favour of a VPS. Recommended: move the whole stack (bot + Postgres + API + nginx) to the VPS — see [deployment.md](deployment.md) for the split-host alternative. |
-| Auth | Telegram `initData` HMAC validation on every request | No passwords/tokens to manage; the trusted `telegram_id` comes from Telegram's signature, never from the client. |
+| Auth | Telegram `initData` HMAC validation on every request | No passwords/tokens to manage; the trusted `telegram_id` comes from Telegram's signature, never from the client. *(2026-12-01: the installed app adds bearer sessions from `/login` codes — see "Installed app" above.)* |
 | MVP scope | **Due-card review only** (flip + Again/Good/Easy) | Biggest UX win for least code. Stats, card management, wordbank search and in-app translation are later phases. |
 | Frontend/API origin | Same origin: nginx serves `webapp/dist` at `/` and proxies `/api/` to uvicorn | No CORS, one TLS cert, one domain. |
 

@@ -5,6 +5,10 @@
 > the chat review flow, `awaiting_grade` semantics and the double-grading guard (chat reviews removed),
 > the per-card notification with `?card=` (replaced by one consolidated reminder per user, see
 > `services/notifications.py`), and everything "conditional on `WEBAPP_URL`" (now mandatory).
+> Since 2026-12-01 the API also accepts `Authorization: Bearer <token>` from the app installed on a home
+> screen, and an empty `initData` shows a login screen instead of "open this from Telegram"; the "stateless,
+> no sessions" statements below now hold for the Telegram path only — see README.md § "Installed app" and
+> api.md § Authentication.
 
 ## Components
 

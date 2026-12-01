@@ -3,7 +3,8 @@
 > **Status:** Phase 1 (steps 1–7) is complete and deployed (2026-09-14). The parts of step 5 about the
 > `reveal:`/`grade:` guard and `review_already_graded` are historical — the chat review flow was removed the
 > next day. Phase 2's "consolidated chat notification" shipped without a `[Review here]` button and with the
-> cool-down persisted as `users.due_notified_at` (`services/notifications.py`). Remaining phases are unchanged.
+> cool-down persisted as `users.due_notified_at` (`services/notifications.py`). Remaining phases are unchanged. The installed-app (PWA) roadmap from 2026-12-01 lives in README.md
+> § "Installed app"; `NotInTelegram.svelte` below was replaced by `Login.svelte` then.
 
 Ordered so that every step leaves `main` green (`ruff` + `pytest`) and deployable. Steps 1–5 are pure backend
 and can ship before any frontend exists; the bot keeps behaving exactly as today until `WEBAPP_URL` is set.
