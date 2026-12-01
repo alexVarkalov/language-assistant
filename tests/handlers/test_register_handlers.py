@@ -24,7 +24,7 @@ def _settings(wordbank_path: str | None) -> Settings:
 
 
 def test_register_handlers_wires_expected_handlers_without_wordbank() -> None:
-    app = SimpleNamespace(add_handler=Mock(), bot_data={"settings": _settings(None)})
+    app = SimpleNamespace(add_handler=Mock(), add_error_handler=Mock(), bot_data={"settings": _settings(None)})
 
     register_handlers(app)
 
@@ -32,7 +32,9 @@ def test_register_handlers_wires_expected_handlers_without_wordbank() -> None:
 
 
 def test_register_handlers_wires_wordbank_when_configured() -> None:
-    app = SimpleNamespace(add_handler=Mock(), bot_data={"settings": _settings("data/ru_pl_dictionary.json")})
+    app = SimpleNamespace(
+        add_handler=Mock(), add_error_handler=Mock(), bot_data={"settings": _settings("data/ru_pl_dictionary.json")}
+    )
 
     register_handlers(app)
 
@@ -40,9 +42,19 @@ def test_register_handlers_wires_wordbank_when_configured() -> None:
 
 
 def test_register_handlers_wires_login() -> None:
-    app = SimpleNamespace(add_handler=Mock(), bot_data={"settings": _settings(None)})
+    app = SimpleNamespace(add_handler=Mock(), add_error_handler=Mock(), bot_data={"settings": _settings(None)})
 
     register_handlers(app)
 
     commands = {cmd for call in app.add_handler.call_args_list for cmd in getattr(call.args[0], "commands", ())}
     assert "login" in commands
+
+
+def test_register_handlers_installs_the_error_handler() -> None:
+    from vocab_bot.handlers.errors import on_error
+
+    app = SimpleNamespace(add_handler=Mock(), add_error_handler=Mock(), bot_data={"settings": _settings(None)})
+
+    register_handlers(app)
+
+    app.add_error_handler.assert_called_once_with(on_error)

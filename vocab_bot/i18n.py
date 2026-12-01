@@ -83,6 +83,7 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "due_open_app": "Open in app",
         "menu_button_app": "Reviews",
         "start_app_hint": "Tap the menu button next to the input field to review cards in the app.",
+        "error_generic": "Something went wrong. Please try again in a moment.",
         "start_install_hint": "The app can also live on your phone's home screen without Telegram: send /login.",
         "login_code": (
             "Your sign-in code for the app: <code>{code}</code>\n"
@@ -179,13 +180,16 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "due_open_app": "Открыть в приложении",
         "menu_button_app": "Повторения",
         "start_app_hint": "Кнопка меню рядом с полем ввода открывает приложение для повторений.",
-        "start_install_hint": "Приложение можно поставить на экран телефона и открывать без Telegram: отправь /login.",
+        "error_generic": "Что-то пошло не так. Попробуйте ещё раз чуть позже.",
+        "start_install_hint": (
+            "Приложение можно поставить на экран телефона и открывать без Telegram: отправьте /login."
+        ),
         "login_code": (
             "Код для входа в приложение: <code>{code}</code>\n"
-            "Действует один раз в течение 10 минут. Никому его не пересылай.\n\n"
-            "Приложения на телефоне ещё нет? Открой {url} в Safari (iPhone) или Chrome (Android), "
+            "Действует один раз в течение 10 минут. Никому его не пересылайте.\n\n"
+            "Приложения на телефоне ещё нет? Откройте {url} в Safari (iPhone) или Chrome (Android), "
             "затем «Поделиться» → «На экран Домой» (iPhone) или ⋮ → «Установить приложение» (Android). "
-            "Открой приложение с экрана и введи код."
+            "Откройте приложение с экрана и введите код."
         ),
         "wordbank_sections_header": "Выберите раздел тем:",
         "wordbank_topics_header": "<b>{title}</b>\nВыберите тему:",

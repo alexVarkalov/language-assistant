@@ -142,9 +142,11 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
   (`build.py`: coordinate-based PDF parsing + Wiktionary check + DeepL examples + LLM-picked Russian per sense,
   all cached in `data/`; `export_wordbank.py` → `data/ru_de_goethe.json`). Needs `--extra wordbank`
   (pdfplumber). PDFs, caches and outputs are copyrighted derivatives: `data/` only, never committed.
-- **No bot error handler**: an exception in a handler is logged by PTB as ERROR ("No error handlers are
-  registered") and the user gets **no reply at all** — that is how the first `/login` bug looked. Check the
-  bot's journal when "the bot did not answer".
+- **Bot errors go through `handlers/errors.py::on_error`** (registered last in `register_handlers`): it logs
+  the traceback at ERROR and replies `error_generic` in the user's Telegram language, so a failing handler
+  never leaves the user without an answer. Network hiccups while polling (no update) are logged as WARNING —
+  `check_deployment.sh` and the daily monitor count ERROR lines, and those used to be false alarms. A handler
+  may still catch and answer its own expected errors; `on_error` is the safety net.
 - **`rowcount` lies for ORM-enabled inserts**: under psycopg, `session.execute(pg_insert(SomeRecord)...)` reports
   `rowcount == -1` even when a row was inserted. To learn whether `ON CONFLICT DO NOTHING` inserted, add
   `.returning(...)` and test `.first() is not None` (see `persistence/app_auth.py`). `FakeSession` cannot catch
@@ -219,7 +221,9 @@ first poll after a slot if the user has due cards and `users.due_notified_at` is
 - **Backups**: nightly `pg_dump` of every database via cron on the droplet (`/home/app/backups`, 30-day
   retention) plus weekly Droplet snapshots. Restore path is in `deployment.md` §10.
 - **Bot command menus are not set by code**: the `/` menu of each bot is configured by hand (BotFather or
-  `setMyCommands`). A new command works without it but is not suggested; `/login` is not in the menus yet.
+  `setMyCommands`). A new command works without it but is not suggested — add it to all three menus by hand.
+  As of 2026-12-01 each menu (default scope, English descriptions) is start, menu, locale, timezone,
+  wordbank, login.
 - **Frontend deploy**: `webapp/public/` (PWA icons) is copied into `dist/` by Vite; rsync `webapp/dist/` to
   **all three** site roots (`/var/www/vocab`, `/var/www/vocab-ru-en`, `/var/www/vocab-ru-de`).
 - **Local dev has no Postgres**: unit tests are mock/fake based (see table below); anything DB-related is
