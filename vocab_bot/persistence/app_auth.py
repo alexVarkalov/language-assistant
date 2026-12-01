@@ -27,8 +27,11 @@ class AppAuthStore:
                 pg_insert(LoginCodeRecord)
                 .values(code_hash=code_hash, user_id=user_id, created_at=now, expires_at=expires_at)
                 .on_conflict_do_nothing(index_elements=["code_hash"])
+                # Not `rowcount`: for an ORM-enabled INSERT psycopg reports -1, so it cannot tell a
+                # skipped row from an inserted one. RETURNING yields a row only when one was inserted.
+                .returning(LoginCodeRecord.code_hash)
             )
-            inserted = session.execute(stmt).rowcount == 1
+            inserted = session.execute(stmt).first() is not None
             session.commit()
             return inserted
 

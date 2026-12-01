@@ -30,12 +30,14 @@ def test_replace_login_code_drops_the_users_old_and_all_expired_codes_first() ->
     cleanup, insert = session.executed
     assert _sql(cleanup).startswith("DELETE FROM login_codes WHERE login_codes.user_id = ")
     assert "login_codes.expires_at <= " in _sql(cleanup)
-    assert "ON CONFLICT (code_hash) DO NOTHING" in _sql(insert)
+    assert "ON CONFLICT (code_hash) DO NOTHING RETURNING login_codes.code_hash" in _sql(insert)
     assert session.committed == 1
 
 
 def test_replace_login_code_reports_a_taken_code() -> None:
-    session = FakeSession(execute_rowcount=0)
+    # No RETURNING row = the insert was skipped. (rowcount is no help: psycopg says -1 either way.)
+    session = FakeSession(execute_rowcount=-1)
+    session.execute_first = None
 
     assert Store(session)._replace_login_code_sync(42, "h", NOW, LATER) is False
 
