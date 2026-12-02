@@ -119,8 +119,10 @@ Dependencies are wired in `__main__.py::_post_init` and stashed on `application.
 in `handlers/reviews.py`) is registered there via `job_queue.run_repeating`: it
 sends one consolidated "N cards to review → Open app" message per user, and `DueNotificationService`
 (`services/notifications.py`) owns the who/when: each user picks 1, 2 or 3 reminders a day
-(`users.reminders_per_day`, via `/reminders` or the `/menu` picker), which map to fixed local-time slots
-(09:00 / 09:00+19:00 / 09:00+14:00+19:00 in the user's timezone, UTC fallback); a reminder goes out on the
+(`users.reminders_per_day`, via `/reminders` or the `/menu` picker), which map to local-time slots
+(09:00 / 09:00+19:00 / 09:00+14:00+19:00 in the user's timezone, UTC fallback; the once-a-day slot moves to
+`users.daily_reminder_time` when the user picks one: `/reminders 08:30`, `PUT /api/settings`,
+`reminder_times()` in `services/notifications.py`); a reminder goes out on the
 first poll after a slot if the user has due cards and `users.due_notified_at` is older than that slot.
 With `push_service` set, `due_poll` first tries the user's Web Push subscriptions (installed app,
 `services/push.py` + `vocab_bot/webpush.py`) and sends the Telegram message only when no device accepted it.

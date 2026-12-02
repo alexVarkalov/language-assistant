@@ -289,6 +289,36 @@ async def test_cmd_reminders_updates(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("args", [["08:30"], ["1", "8:30"], ["8.30"]])
+async def test_cmd_reminders_own_time(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    update = _update()
+    context = _ctx(args)
+    monkeypatch.setattr(commands_module, "record_user_seen", AsyncMock(return_value=make_user(is_allowed=True)))
+    service = context.application.bot_data["user_service"]
+    service.set_daily_reminder_time.return_value = make_user(reminders_per_day=1, daily_reminder_time="08:30")
+
+    await cmd_reminders(update, context)
+
+    service.set_daily_reminder_time.assert_awaited_once_with(123, "08:30")
+    service.set_reminders_per_day.assert_not_awaited()
+    assert "once a day at 08:30 (UTC)" in update.effective_message.reply_text.await_args.args[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("args", [["2", "08:30"], ["25:00"], ["1", "2"]])
+async def test_cmd_reminders_rejects_bad_time(monkeypatch: pytest.MonkeyPatch, args: list[str]) -> None:
+    update = _update()
+    context = _ctx(args)
+    monkeypatch.setattr(commands_module, "record_user_seen", AsyncMock(return_value=make_user(is_allowed=True)))
+
+    await cmd_reminders(update, context)
+
+    context.application.bot_data["user_service"].set_daily_reminder_time.assert_not_awaited()
+    context.application.bot_data["user_service"].set_reminders_per_day.assert_not_awaited()
+    assert "/reminders 08:30" in update.effective_message.reply_text.await_args.args[0]
+
+
+@pytest.mark.asyncio
 async def test_cmd_reminders_access_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
     update = _update()
     context = _ctx(["2"])

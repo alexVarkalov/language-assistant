@@ -202,10 +202,13 @@ not in the topic) and `422 validation_error`.
 ### `GET /api/settings`, `PUT /api/settings`
 
 `{ "locale", "locales": ["en", "ru"], "timezone" (null when never set: reminders use UTC), "reminders_per_day",
-"reminder_options": [{ "value": 1, "times": ["09:00"] }, ...] }`. `PUT` takes any of `locale`, `timezone`,
-`reminders_per_day` and changes only those, through the same `UserService` setters as `/locale`, `/timezone` and
-`/reminders` (the user row is shared, so the bot follows too); every field is validated before anything is
-written. Errors: `422 invalid_locale`, `422 invalid_timezone`, `422 invalid_reminders`, `422 validation_error`.
+"daily_reminder_time" ("HH:MM", local: when the once-a-day reminder goes out, "09:00" unless the user picked
+another), "reminder_options": [{ "value": 1, "times": ["09:00"] }, ...] }` (option 1 shows the user's own time).
+`PUT` takes any of `locale`, `timezone`, `reminders_per_day`, `daily_reminder_time` and changes only those,
+through the same `UserService` setters as `/locale`, `/timezone` and `/reminders` (the user row is shared, so
+the bot follows too); `daily_reminder_time` is applied last and also sets `reminders_per_day` to 1. Every field
+is validated before anything is written. Errors: `422 invalid_locale`, `422 invalid_timezone`,
+`422 invalid_reminders`, `422 invalid_reminder_time`, `422 validation_error`.
 
 ### `PUT /api/push/subscription`, `DELETE /api/push/subscription`, `POST /api/push/test`
 

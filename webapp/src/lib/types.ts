@@ -144,10 +144,14 @@ export interface UserSettings {
   locales: Locale[];
   timezone: string | null; // null: never set, reminders use UTC
   reminders_per_day: number;
+  daily_reminder_time: string; // "HH:MM", local: the once-a-day reminder (default or the user's own)
   reminder_options: ReminderOption[];
 }
 
-export type SettingsUpdate = Partial<Pick<UserSettings, "locale" | "timezone" | "reminders_per_day">>;
+// daily_reminder_time also switches to one reminder a day.
+export type SettingsUpdate = Partial<
+  Pick<UserSettings, "locale" | "timezone" | "reminders_per_day" | "daily_reminder_time">
+>;
 
 export interface ErrorBody {
   error: string;

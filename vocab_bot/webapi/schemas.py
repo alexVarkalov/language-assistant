@@ -234,6 +234,7 @@ class SettingsResponse(BaseModel):
     locales: list[str]
     timezone: str | None  # None: never set, reminders use UTC
     reminders_per_day: int
+    daily_reminder_time: str  # "HH:MM", local: when the once-a-day reminder goes out (the default or the user's)
     reminder_options: list[ReminderOption]
 
 
@@ -243,6 +244,7 @@ class SettingsUpdate(BaseModel):
     locale: str | None = Field(default=None, max_length=8)
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     reminders_per_day: int | None = None
+    daily_reminder_time: str | None = Field(default=None, max_length=5)  # "HH:MM"; also sets reminders_per_day=1
 
 
 class PushKeys(BaseModel):

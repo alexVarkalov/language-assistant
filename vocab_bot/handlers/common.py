@@ -9,7 +9,7 @@ from telegram.ext import ContextTypes
 from vocab_bot.config import Settings
 from vocab_bot.i18n import DEFAULT_LOCALE, resolve_user_locale, t
 from vocab_bot.persistence import REMINDER_OPTIONS, BotUser
-from vocab_bot.services import UserService, reminder_hours, user_zone
+from vocab_bot.services import UserService, reminder_times, user_zone
 from vocab_bot.services import user_has_access as _user_has_access
 
 
@@ -43,9 +43,9 @@ def parse_reminders_option(raw: str | None) -> int | None:
     return option if option in REMINDER_OPTIONS else None
 
 
-def format_reminder_times(reminders_per_day: int) -> str:
-    """Reminder slots as local wall-clock times, e.g. "09:00, 19:00"."""
-    return ", ".join(f"{hour:02d}:00" for hour in reminder_hours(reminders_per_day))
+def format_reminder_times(reminders_per_day: int, daily_time: str | None = None) -> str:
+    """Reminder slots as local wall-clock times, e.g. "09:00, 19:00" (`daily_time`: the user's own once-a-day time)."""
+    return ", ".join(reminder_times(reminders_per_day, daily_time))
 
 
 async def record_user_seen(update: Update, context: ContextTypes.DEFAULT_TYPE) -> BotUser | None:

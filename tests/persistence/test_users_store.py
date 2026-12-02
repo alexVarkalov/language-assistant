@@ -30,6 +30,7 @@ def _fake_user_record(telegram_id: int = 1) -> SimpleNamespace:
         last_seen_at=now,
         due_notified_at=None,
         reminders_per_day=1,
+        daily_reminder_time=None,
     )
 
 
@@ -124,6 +125,7 @@ def test_set_user_allowed_updates_when_present(monkeypatch: pytest.MonkeyPatch) 
         ("_set_user_timezone_sync", "timezone", "Europe/Warsaw"),
         ("_set_user_locale_sync", "preferred_locale", "ru"),
         ("_set_user_reminders_per_day_sync", "reminders_per_day", 3),
+        ("_set_user_daily_reminder_time_sync", "daily_reminder_time", "07:15"),
     ],
 )
 def test_setters_create_record_when_missing(
@@ -191,6 +193,19 @@ def test_set_user_reminders_per_day_sync_updates_existing_record() -> None:
     db._set_user_reminders_per_day_sync(1, 2)
 
     assert record.reminders_per_day == 2
+    assert session.committed == 1
+
+
+def test_set_user_daily_reminder_time_sync_also_switches_to_once_a_day() -> None:
+    record = _fake_user_record(1)
+    record.reminders_per_day = 3
+    session = FakeSession(scalar_results=[record])
+    db = UsersDb(session)
+
+    user = db._set_user_daily_reminder_time_sync(1, "07:15")
+
+    assert (record.reminders_per_day, record.daily_reminder_time) == (1, "07:15")
+    assert (user.reminders_per_day, user.daily_reminder_time) == (1, "07:15")
     assert session.committed == 1
 
 

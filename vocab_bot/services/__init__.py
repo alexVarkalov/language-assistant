@@ -3,8 +3,9 @@ from vocab_bot.services.notifications import (
     DueNotificationService,
     DueSummary,
     latest_slot_passed,
-    reminder_hours,
+    reminder_times,
     should_notify,
+    user_reminder_times,
 )
 from vocab_bot.services.orientation import CardSides, canonical_sides
 from vocab_bot.services.push import InvalidSubscription, PushService, build_push_service
@@ -19,7 +20,7 @@ from vocab_bot.services.reviews import (
     scheduler_from_settings,
 )
 from vocab_bot.services.translation import TranslationService
-from vocab_bot.services.users import UserService, user_has_access, user_zone
+from vocab_bot.services.users import UserService, parse_reminder_time, user_has_access, user_zone
 
 __all__ = [
     "AppAuthService",
@@ -41,7 +42,9 @@ __all__ = [
     "direction_for_card",
     "latest_slot_passed",
     "pick_direction",
-    "reminder_hours",
+    "parse_reminder_time",
+    "reminder_times",
+    "user_reminder_times",
     "review_stage",
     "scheduler_from_settings",
     "should_notify",

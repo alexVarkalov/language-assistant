@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from vocab_bot.i18n import normalize_locale
 from vocab_bot.persistence import REMINDER_OPTIONS, BotUser
 from vocab_bot.repositories import UserRepository
+
+_TIME_OF_DAY = re.compile(r"([01]?\d|2[0-3])[:.]([0-5]\d)")
+
+
+def parse_reminder_time(raw: str | None) -> str | None:
+    """A typed time of day ("8:30", "08.30", "21:05") as "HH:MM"; anything else yields None."""
+    match = _TIME_OF_DAY.fullmatch((raw or "").strip())
+    return f"{int(match[1]):02d}:{match[2]}" if match else None
 
 
 def user_has_access(user: BotUser, admin_user_ids: frozenset[int]) -> bool:
@@ -70,6 +79,14 @@ class UserService:
             msg = f"reminders_per_day must be one of {REMINDER_OPTIONS}, got {reminders_per_day}"
             raise ValueError(msg)
         return await self._user_repo.set_reminders_per_day(telegram_id, reminders_per_day)
+
+    async def set_daily_reminder_time(self, telegram_id: int, raw_time: str) -> BotUser:
+        """Remind once a day, at this local time ("HH:MM")."""
+        daily_time = parse_reminder_time(raw_time)
+        if daily_time is None:
+            msg = f"expected a time of day like 08:30, got {raw_time!r}"
+            raise ValueError(msg)
+        return await self._user_repo.set_daily_reminder_time(telegram_id, daily_time)
 
     async def list_recent(self, limit: int = 50) -> list[BotUser]:
         return await self._user_repo.list_recent(limit)

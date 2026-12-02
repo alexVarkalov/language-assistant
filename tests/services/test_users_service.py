@@ -80,3 +80,25 @@ def test_user_zone_falls_back_to_utc() -> None:
     assert user_zone(make_user(timezone="Europe/Warsaw")).key == "Europe/Warsaw"
     assert user_zone(make_user(timezone=None)).key == "UTC"
     assert user_zone(make_user(timezone="Mars/Colony")).key == "UTC"
+
+
+@pytest.mark.asyncio
+async def test_set_daily_reminder_time_normalizes_the_time() -> None:
+    repo = AsyncMock()
+    repo.set_daily_reminder_time.return_value = make_user(reminders_per_day=1, daily_reminder_time="08:30")
+    service = UserService(repo)
+
+    await service.set_daily_reminder_time(1, "8.30")
+
+    repo.set_daily_reminder_time.assert_awaited_once_with(1, "08:30")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("raw", ["24:00", "8:5", "noon", "", "08:30:00"])
+async def test_set_daily_reminder_time_rejects_other_values(raw: str) -> None:
+    repo = AsyncMock()
+    service = UserService(repo)
+
+    with pytest.raises(ValueError, match="time of day"):
+        await service.set_daily_reminder_time(1, raw)
+    repo.set_daily_reminder_time.assert_not_awaited()

@@ -11,7 +11,7 @@ from vocab_bot.services.notifications import (
     DueNotificationService,
     DueSummary,
     latest_slot_passed,
-    reminder_hours,
+    reminder_times,
     should_notify,
 )
 
@@ -22,12 +22,26 @@ def _at(hour: int, minute: int = 0, *, tz: ZoneInfo = WARSAW) -> datetime:
     return datetime(2026, 9, 14, hour, minute, tzinfo=tz)
 
 
-def test_reminder_hours_per_option_and_fallback() -> None:
-    assert reminder_hours(1) == (9,)
-    assert reminder_hours(2) == (9, 19)
-    assert reminder_hours(3) == (9, 14, 19)
-    assert reminder_hours(0) == reminder_hours(1)
-    assert reminder_hours(7) == reminder_hours(1)
+def test_reminder_times_per_option_and_fallback() -> None:
+    assert reminder_times(1) == ("09:00",)
+    assert reminder_times(2) == ("09:00", "19:00")
+    assert reminder_times(3) == ("09:00", "14:00", "19:00")
+    assert reminder_times(0) == reminder_times(1)
+    assert reminder_times(7) == reminder_times(1)
+
+
+def test_reminder_times_own_time_moves_only_the_once_a_day_reminder() -> None:
+    assert reminder_times(1, "07:45") == ("07:45",)
+    assert reminder_times(2, "07:45") == ("09:00", "19:00")
+    assert reminder_times(1, "garbage") == ("09:00",)
+
+
+def test_latest_slot_passed_at_the_users_own_time() -> None:
+    user = make_user(timezone="Europe/Warsaw", reminders_per_day=1, daily_reminder_time="21:30")
+    assert latest_slot_passed(user, now=_at(21, 29)) is None
+    assert latest_slot_passed(user, now=_at(21, 30)) == _at(21, 30)
+    assert should_notify(user, now=_at(21, 31))
+    assert not should_notify(user, now=_at(9, 0))
 
 
 def test_latest_slot_passed_uses_user_timezone() -> None:

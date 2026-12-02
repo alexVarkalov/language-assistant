@@ -21,7 +21,7 @@ def settings_menu_text(locale: str, user: BotUser, settings: Settings, status_li
             locale,
             "menu_current_reminders",
             frequency=format_reminder_frequency(locale, user.reminders_per_day),
-            times=format_reminder_times(user.reminders_per_day),
+            times=format_reminder_times(user.reminders_per_day, user.daily_reminder_time),
             timezone=format_user_timezone(user),
         ),
         t(locale, "menu_hint"),
@@ -57,11 +57,12 @@ def locale_menu_keyboard(locale: str, current_locale: str) -> InlineKeyboardMark
     return InlineKeyboardMarkup(rows)
 
 
-def reminders_menu_keyboard(locale: str, current: int) -> InlineKeyboardMarkup:
+def reminders_menu_keyboard(locale: str, current: int, daily_time: str | None = None) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     for candidate in REMINDER_OPTIONS:
         marker = "✅ " if candidate == current else ""
-        label = f"{marker}{format_reminder_frequency(locale, candidate)} ({format_reminder_times(candidate)})"
+        times = format_reminder_times(candidate, daily_time)
+        label = f"{marker}{format_reminder_frequency(locale, candidate)} ({times})"
         rows.append([InlineKeyboardButton(label, callback_data=f"menu:set_reminders:{candidate}")])
     rows.append([InlineKeyboardButton(t(locale, "menu_button_back"), callback_data="menu:open")])
     return InlineKeyboardMarkup(rows)

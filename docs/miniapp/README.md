@@ -26,7 +26,8 @@ banner listing what has since been superseded. `api.md` and `deployment.md` are 
 ### Since the MVP (2026-09-14)
 
 - Consolidated due reminder (`DueNotificationService`), replacing the per-card chat notification. Since
-  2026-09-17 each user picks 1, 2 or 3 reminders a day (`/reminders`, `/menu`), sent at fixed local-time slots
+  2026-09-17 each user picks 1, 2 or 3 reminders a day (`/reminders`, `/menu`), sent at local-time slots
+  (since 2026-12-02 the once-a-day one at the user's own time: `/reminders 08:30`, Settings in the app)
   instead of the earlier global cool-down (`DUE_NOTIFY_COOLDOWN_MINUTES` was removed).
 - Chat review flow removed (`reveal:`/`grade:` callbacks, typed guesses, `awaiting_grade` handling);
   `WEBAPP_URL` is mandatory.
@@ -74,7 +75,7 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 |---|---|---|
 | 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
 | 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
-| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings; then a topic's words can be ticked one by one (`in_cards`, optional `words` body; Select all / Clear all) | **Done**, 2026-12-02 |
+| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings; then a topic's words can be ticked one by one (`in_cards`, optional `words` body; Select all / Clear all); then an own time for the once-a-day reminder (`daily_reminder_time`, a time field under "Once a day") | **Done**, 2026-12-02 |
 | 4 | Web Push: `VAPID_PRIVATE_KEY`, `push_subscriptions` table, `PUT`/`DELETE /api/push/subscription`, `POST /api/push/test`, `sw.js`, Settings → Notifications; `due_poll` pushes first and falls back to Telegram | **Done**, 2026-12-02 |
 | 5 | One app for all pairs: `/pairs.json` + proxied APIs, per-pair tokens, switcher, Settings → Languages; one VAPID key for all pairs, per-pair reminder tag and title, badge summed over pairs; `APP_NAME` | **Done**, 2026-12-02 |
 

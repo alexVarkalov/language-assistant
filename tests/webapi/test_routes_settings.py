@@ -31,6 +31,7 @@ async def test_get_settings(authed_app: FastAPI) -> None:
         "locales": ["en", "ru"],
         "timezone": None,
         "reminders_per_day": 2,
+        "daily_reminder_time": "09:00",
         "reminder_options": [
             {"value": 1, "times": ["09:00"]},
             {"value": 2, "times": ["09:00", "19:00"]},
@@ -61,6 +62,22 @@ async def test_put_settings_changes_only_the_fields_sent(authed_app: FastAPI) ->
 
 
 @pytest.mark.asyncio
+async def test_put_settings_own_daily_time(authed_app: FastAPI) -> None:
+    service = authed_app.state.user_service
+    service.set_daily_reminder_time.return_value = make_user(reminders_per_day=1, daily_reminder_time="21:30")
+
+    async with _client(authed_app) as client:
+        response = await client.put("/api/settings", headers=auth_header(), json={"daily_reminder_time": "21:30"})
+
+    assert response.status_code == 200
+    assert response.json()["reminders_per_day"] == 1
+    assert response.json()["daily_reminder_time"] == "21:30"
+    assert response.json()["reminder_options"][0] == {"value": 1, "times": ["21:30"]}
+    assert response.json()["reminder_options"][1] == {"value": 2, "times": ["09:00", "19:00"]}
+    service.set_daily_reminder_time.assert_awaited_once_with(123, "21:30")
+
+
+@pytest.mark.asyncio
 async def test_put_settings_changes_locale(authed_app: FastAPI) -> None:
     service = authed_app.state.user_service
     service.set_locale.return_value = make_user(preferred_locale="en")
@@ -87,6 +104,7 @@ async def test_put_settings_with_nothing_returns_the_current_settings(authed_app
     [
         ({"locale": "de"}, "invalid_locale"),
         ({"reminders_per_day": 5}, "invalid_reminders"),
+        ({"daily_reminder_time": "25:00"}, "invalid_reminder_time"),
         ({"timezone": ""}, "validation_error"),
     ],
 )

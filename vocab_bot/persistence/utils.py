@@ -49,4 +49,5 @@ def to_user(record: UserRecord) -> BotUser:
         reminders_per_day=(
             DEFAULT_REMINDERS_PER_DAY if record.reminders_per_day is None else int(record.reminders_per_day)
         ),
+        daily_reminder_time=record.daily_reminder_time,
     )

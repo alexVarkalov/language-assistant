@@ -6,6 +6,8 @@ from datetime import datetime
 # How many "cards to review" reminders a user gets per day at most; the slot times live in services.
 REMINDER_OPTIONS: tuple[int, ...] = (1, 2, 3)
 DEFAULT_REMINDERS_PER_DAY = 1
+# The once-a-day reminder's local time when the user has not picked one ("HH:MM").
+DEFAULT_DAILY_REMINDER_TIME = "09:00"
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class BotUser:
     last_seen_at: datetime
     due_notified_at: datetime | None = None
     reminders_per_day: int = DEFAULT_REMINDERS_PER_DAY
+    daily_reminder_time: str | None = None  # "HH:MM" for the once-a-day reminder; None: the default
 
 
 @dataclass(frozen=True)

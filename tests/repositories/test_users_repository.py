@@ -38,12 +38,14 @@ async def test_user_repository_mutation_methods_call_db() -> None:
     await repo.set_timezone(1, "UTC")
     await repo.set_locale(1, "ru")
     await repo.set_reminders_per_day(1, 2)
+    await repo.set_daily_reminder_time(1, "07:15")
     await repo.list_recent(limit=3)
 
     db.set_user_allowed.assert_awaited_once_with(1, True)
     db.set_user_timezone.assert_awaited_once_with(1, "UTC")
     db.set_user_locale.assert_awaited_once_with(1, "ru")
     db.set_user_reminders_per_day.assert_awaited_once_with(1, 2)
+    db.set_user_daily_reminder_time.assert_awaited_once_with(1, "07:15")
     db.list_users.assert_awaited_once_with(3)
 
 

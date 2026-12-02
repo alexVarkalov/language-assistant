@@ -132,7 +132,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if data == "menu:reminders":
         await query.edit_message_text(
             t(locale, "menu_choose_reminders", timezone=format_user_timezone(user)),
-            reply_markup=reminders_menu_keyboard(locale, user.reminders_per_day),
+            reply_markup=reminders_menu_keyboard(locale, user.reminders_per_day, user.daily_reminder_time),
         )
         return
 
@@ -151,7 +151,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
                     locale,
                     "reminders_updated",
                     frequency=format_reminder_frequency(locale, updated_user.reminders_per_day),
-                    times=format_reminder_times(updated_user.reminders_per_day),
+                    times=format_reminder_times(updated_user.reminders_per_day, updated_user.daily_reminder_time),
                     timezone=format_user_timezone(updated_user),
                 ),
             ),

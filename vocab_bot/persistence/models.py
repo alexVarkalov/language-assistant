@@ -32,6 +32,8 @@ class UserRecord(Base):
     due_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # How many reminder slots a day the user opted into (1, 2 or 3; see services/notifications.py).
     reminders_per_day: Mapped[int] = mapped_column(Integer, nullable=False, default=DEFAULT_REMINDERS_PER_DAY)
+    # Local "HH:MM" of the once-a-day reminder; NULL: the default time (only used with reminders_per_day = 1).
+    daily_reminder_time: Mapped[str | None] = mapped_column(String(5), nullable=True)
 
 
 class PendingRecord(Base):

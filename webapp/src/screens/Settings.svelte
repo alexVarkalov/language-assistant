@@ -189,6 +189,21 @@
           </button>
         {/each}
       </div>
+      {#if settings.reminders_per_day === 1}
+        <label class="time">
+          <span>{t(locale, "settings_reminder_time")}</span>
+          <input
+            type="time"
+            step="60"
+            disabled={busy}
+            value={settings.daily_reminder_time}
+            onchange={(event) => {
+              const time = event.currentTarget.value;
+              if (time !== "" && time !== settings?.daily_reminder_time) void save({ daily_reminder_time: time });
+            }}
+          />
+        </label>
+      {/if}
     </section>
 
     <section>
@@ -335,6 +350,22 @@
   .choice.selected::before {
     content: "✓ ";
     color: var(--button);
+  }
+
+  .time {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .time input {
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--hint);
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    color: var(--text);
   }
 
   select {

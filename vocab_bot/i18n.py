@@ -56,15 +56,19 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "reminders_current": (
             "Review reminders: {frequency} at {times} ({timezone}).\n"
             "They are sent only when you have cards to review.\n"
-            "Change with /reminders 1, /reminders 2 or /reminders 3."
+            "Change with /reminders 1, /reminders 2 or /reminders 3; "
+            "once a day at your own time: /reminders 08:30"
         ),
-        "reminders_invalid": "Choose 1, 2 or 3 reminders a day, e.g. /reminders 2",
+        "reminders_invalid": (
+            "Choose 1, 2 or 3 reminders a day, e.g. /reminders 2, or a time for one a day, e.g. /reminders 08:30"
+        ),
         "reminders_updated": "Reminders updated: {frequency} at {times} ({timezone}).",
         "menu_current_reminders": "Reminders: <b>{frequency}</b> at {times} ({timezone})",
         "menu_button_reminders": "Change reminder frequency",
         "menu_choose_reminders": (
             "How often should I remind you about cards to review?\n"
-            "Times are in your timezone ({timezone}); reminders are sent only when cards are due."
+            "Times are in your timezone ({timezone}); reminders are sent only when cards are due.\n"
+            "Once a day at your own time: /reminders 08:30"
         ),
         "translation_could_not": "Could not translate: {error}",
         "translation_failed_unexpectedly": "Translation failed unexpectedly. Try again later.",
@@ -160,15 +164,20 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "reminders_current": (
             "Напоминания о повторении: {frequency} в {times} ({timezone}).\n"
             "Они приходят только когда есть карточки к повторению.\n"
-            "Изменить: /reminders 1, /reminders 2 или /reminders 3."
+            "Изменить: /reminders 1, /reminders 2 или /reminders 3; "
+            "раз в день в своё время: /reminders 08:30"
         ),
-        "reminders_invalid": "Выберите 1, 2 или 3 напоминания в день, например /reminders 2",
+        "reminders_invalid": (
+            "Выберите 1, 2 или 3 напоминания в день, например /reminders 2, "
+            "или время для одного в день, например /reminders 08:30"
+        ),
         "reminders_updated": "Напоминания обновлены: {frequency} в {times} ({timezone}).",
         "menu_current_reminders": "Напоминания: <b>{frequency}</b> в {times} ({timezone})",
         "menu_button_reminders": "Изменить частоту напоминаний",
         "menu_choose_reminders": (
             "Как часто напоминать о карточках к повторению?\n"
-            "Время указано в вашем часовом поясе ({timezone}); напоминания приходят только когда есть карточки."
+            "Время указано в вашем часовом поясе ({timezone}); напоминания приходят только когда есть карточки.\n"
+            "Раз в день в своё время: /reminders 08:30"
         ),
         "translation_could_not": "Не удалось перевести: {error}",
         "translation_failed_unexpectedly": "Ошибка перевода. Попробуйте еще раз позже.",

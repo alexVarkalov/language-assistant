@@ -4,7 +4,8 @@ from fastapi import APIRouter
 
 from vocab_bot.i18n import SUPPORTED_LOCALES, resolve_user_locale
 from vocab_bot.persistence import REMINDER_OPTIONS, BotUser
-from vocab_bot.services.notifications import reminder_hours
+from vocab_bot.services.notifications import reminder_times
+from vocab_bot.services.users import parse_reminder_time
 from vocab_bot.webapi.deps import ApiError, CurrentUser, UserServiceDep
 from vocab_bot.webapi.schemas import ReminderOption, SettingsResponse, SettingsUpdate
 
@@ -20,8 +21,9 @@ def _settings_response(user: BotUser) -> SettingsResponse:
         locales=list(SUPPORTED_LOCALES),
         timezone=user.timezone,
         reminders_per_day=user.reminders_per_day,
+        daily_reminder_time=reminder_times(1, user.daily_reminder_time)[0],
         reminder_options=[
-            ReminderOption(value=option, times=[f"{hour:02d}:00" for hour in reminder_hours(option)])
+            ReminderOption(value=option, times=list(reminder_times(option, user.daily_reminder_time)))
             for option in REMINDER_OPTIONS
         ],
     )
@@ -39,6 +41,8 @@ async def update_settings(body: SettingsUpdate, user: CurrentUser, user_service:
         raise ApiError(422, "invalid_locale", f"locale must be one of {', '.join(SUPPORTED_LOCALES)}")
     if body.reminders_per_day is not None and body.reminders_per_day not in REMINDER_OPTIONS:
         raise ApiError(422, "invalid_reminders", f"reminders_per_day must be one of {REMINDER_OPTIONS}")
+    if body.daily_reminder_time is not None and parse_reminder_time(body.daily_reminder_time) is None:
+        raise ApiError(422, "invalid_reminder_time", "daily_reminder_time must be HH:MM")
     updated = user
     if body.timezone is not None:
         try:
@@ -49,4 +53,6 @@ async def update_settings(body: SettingsUpdate, user: CurrentUser, user_service:
         updated = await user_service.set_locale(user.telegram_id, body.locale)
     if body.reminders_per_day is not None:
         updated = await user_service.set_reminders_per_day(user.telegram_id, body.reminders_per_day)
+    if body.daily_reminder_time is not None:  # last: it switches to one reminder a day
+        updated = await user_service.set_daily_reminder_time(user.telegram_id, body.daily_reminder_time)
     return _settings_response(updated)

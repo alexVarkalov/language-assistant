@@ -22,7 +22,7 @@ from vocab_bot.handlers.common import (
 from vocab_bot.handlers.menu import format_reminder_frequency, settings_menu_keyboard, settings_menu_text
 from vocab_bot.i18n import SUPPORTED_LOCALES, t
 from vocab_bot.persistence import BotUser
-from vocab_bot.services import UserService
+from vocab_bot.services import UserService, parse_reminder_time
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -65,7 +65,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
                 locale,
                 "start_reminders",
                 frequency=format_reminder_frequency(locale, user.reminders_per_day),
-                times=format_reminder_times(user.reminders_per_day),
+                times=format_reminder_times(user.reminders_per_day, user.daily_reminder_time),
                 timezone=html.escape(format_user_timezone(user)),
             ),
             t(locale, "start_set_reminders"),
@@ -163,7 +163,7 @@ def _reminders_line(locale: str, key: str, user: BotUser) -> str:
         locale,
         key,
         frequency=format_reminder_frequency(locale, user.reminders_per_day),
-        times=format_reminder_times(user.reminders_per_day),
+        times=format_reminder_times(user.reminders_per_day, user.daily_reminder_time),
         timezone=format_user_timezone(user),
     )
 
@@ -185,13 +185,19 @@ async def cmd_reminders(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         await update.effective_message.reply_text(_reminders_line(locale, "reminders_current", user))
         return
 
-    requested = parse_reminders_option(context.args[0])
-    if requested is None:
+    user_service: UserService = context.application.bot_data["user_service"]
+    # "/reminders 08:30" or "/reminders 1 08:30": once a day at that time; "/reminders 2": the fixed slots.
+    args = context.args
+    once_a_day_at = args[1] if len(args) == 2 and args[0] == "1" else args[0] if len(args) == 1 else None
+    daily_time = parse_reminder_time(once_a_day_at)
+    requested = parse_reminders_option(args[0]) if len(args) == 1 else None
+    if daily_time is not None:
+        updated_user = await user_service.set_daily_reminder_time(update.effective_user.id, daily_time)
+    elif requested is not None:
+        updated_user = await user_service.set_reminders_per_day(update.effective_user.id, requested)
+    else:
         await update.effective_message.reply_text(t(locale, "reminders_invalid"))
         return
-
-    user_service: UserService = context.application.bot_data["user_service"]
-    updated_user = await user_service.set_reminders_per_day(update.effective_user.id, requested)
     await update.effective_message.reply_text(_reminders_line(locale, "reminders_updated", updated_user))
 
 

@@ -102,7 +102,8 @@ Environment variables:
 - Send `/timezone Europe/Warsaw` (or `/tz Europe/Warsaw`) to set your local timezone for review times and reminders.
 - Send `/reminders 1`, `/reminders 2` or `/reminders 3` to choose how many review reminders a day you get
   (default 1). They go out at 09:00 / 09:00 and 19:00 / 09:00, 14:00 and 19:00 in your timezone, and only
-  when you actually have cards to review.
+  when you actually have cards to review. `/reminders 08:30` (or `/reminders 1 08:30`) moves the once-a-day
+  reminder to your own time; the installed app has the same choice under Settings.
 - Send `/login` to get a one-time code for signing in to the installed app (valid for ten minutes).
 - Send a word/phrase in either of the deployment's two languages — the bot detects which one and translates
   to the other.

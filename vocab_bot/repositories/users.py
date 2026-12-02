@@ -42,6 +42,9 @@ class UserRepository:
     async def set_reminders_per_day(self, telegram_id: int, reminders_per_day: int) -> BotUser:
         return await self._db.set_user_reminders_per_day(telegram_id, reminders_per_day)
 
+    async def set_daily_reminder_time(self, telegram_id: int, daily_time: str) -> BotUser:
+        return await self._db.set_user_daily_reminder_time(telegram_id, daily_time)
+
     async def list_recent(self, limit: int = 50) -> list[BotUser]:
         return await self._db.list_users(limit)
 

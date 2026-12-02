@@ -169,6 +169,32 @@ class UserStore:
             session.commit()
             return to_user(record)
 
+    async def set_user_daily_reminder_time(self, telegram_id: int, daily_time: str) -> BotUser:
+        return await asyncio.to_thread(self._set_user_daily_reminder_time_sync, telegram_id, daily_time)
+
+    def _set_user_daily_reminder_time_sync(self, telegram_id: int, daily_time: str) -> BotUser:
+        """Picking the time of the daily reminder also switches the user to one reminder a day."""
+        now = utc_now()
+        with self._session_factory() as session:
+            record = session.scalar(select(UserRecord).where(UserRecord.telegram_id == telegram_id))
+            if record is None:
+                record = UserRecord(
+                    telegram_id=telegram_id,
+                    reminders_per_day=1,
+                    daily_reminder_time=daily_time,
+                    is_allowed=False,
+                    created_at=now,
+                    updated_at=now,
+                    last_seen_at=now,
+                )
+                session.add(record)
+            else:
+                record.reminders_per_day = 1
+                record.daily_reminder_time = daily_time
+                record.updated_at = now
+            session.commit()
+            return to_user(record)
+
     async def list_users(self, limit: int = 50) -> list[BotUser]:
         return await asyncio.to_thread(self._list_users_sync, limit)
 

@@ -68,6 +68,11 @@ def test_reminders_menu_marks_current_option_and_lists_times() -> None:
         "3 times a day (09:00, 14:00, 19:00)",
     ]
     assert callbacks == ["menu:set_reminders:1", "menu:set_reminders:2", "menu:set_reminders:3", "menu:open"]
+
+
+def test_reminders_menu_shows_the_users_own_daily_time() -> None:
+    labels = [button.text for row in reminders_menu_keyboard("en", 1, "07:15").inline_keyboard for button in row]
+    assert labels[:2] == ["✅ once a day (07:15)", "2 times a day (09:00, 19:00)"]
     assert labels[-1] == "Back"
 
 
