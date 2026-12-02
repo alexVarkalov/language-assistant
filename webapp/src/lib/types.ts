@@ -121,7 +121,7 @@ export interface WordbankTopic {
   title: string;
   book: string;
   section: string;
-  words: { ru: string; foreign: string }[];
+  words: { ru: string; foreign: string; in_cards: boolean }[]; // in_cards: the user already has it
   added_count: number;
 }
 

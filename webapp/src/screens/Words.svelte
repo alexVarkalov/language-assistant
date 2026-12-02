@@ -29,10 +29,14 @@
   let stack = $state<View[]>([]);
   let topic = $state<WordbankTopic | null>(null);
   let result = $state<WordbankAddResult | null>(null);
+  // Ticks in the open topic, by word index. Words already in the cards are shown ticked and locked instead.
+  let picked = $state<boolean[]>([]);
   let busy = $state(false);
   let error = $state("");
 
   const view = $derived<View | null>(stack.at(-1) ?? null);
+  const pickedCount = $derived(picked.filter(Boolean).length);
+  const available = $derived(topic === null ? 0 : topic.words.filter((word) => !word.in_cards).length);
 
   // First showing: load (once; a failure offers Retry). Later showings: refresh the progress quietly,
   // since words saved on the Add tab or in the chat count too.
@@ -93,6 +97,8 @@
     busy = true;
     try {
       topic = await api.wordbankTopic(number);
+      // Everything new is ticked: the usual case is unticking a few words the user already knows.
+      picked = topic.words.map((word) => !word.in_cards);
     } catch (failure) {
       fail(failure);
     } finally {
@@ -100,15 +106,24 @@
     }
   }
 
-  async function addAll(): Promise<void> {
-    if (topic === null || busy) return;
+  function toggleAll(): void {
+    if (topic === null) return;
+    const tick = pickedCount < available;
+    picked = topic.words.map((word) => tick && !word.in_cards);
+  }
+
+  async function addPicked(): Promise<void> {
+    if (topic === null || busy || pickedCount === 0) return;
+    const current = topic;
     busy = true;
     error = "";
     try {
-      result = await api.addWordbankTopic(topic.number);
+      const words = [...new Set(current.words.filter((_, index) => picked[index]).map((word) => word.foreign))];
+      result = await api.addWordbankTopic(current.number, words);
       hapticSuccess();
-      // Fresh progress for this topic and the lists behind it.
-      [topic, wordbank] = await Promise.all([api.wordbankTopic(topic.number), api.wordbank()]);
+      // Fresh progress for this topic and the lists behind it; the words left unticked stay unticked.
+      [topic, wordbank] = await Promise.all([api.wordbankTopic(current.number), api.wordbank()]);
+      picked = topic.words.map(() => false);
     } catch (failure) {
       fail(failure);
     } finally {
@@ -186,7 +201,6 @@
       {/each}
     {/if}
   {:else if topic !== null}
-    {@const remaining = topic.words.length - topic.added_count}
     <h2>{topic.title}</h2>
     <p class="hint">
       {topic.added_count > 0
@@ -207,11 +221,13 @@
           </p>
         {/if}
       </section>
-    {:else if remaining > 0}
-      <button disabled={busy} onclick={() => void addAll()}>
-        {topic.added_count > 0
-          ? t(locale, "words_add_rest", { n: remaining })
-          : t(locale, "words_add_all", { n: topic.words.length })}
+    {/if}
+    {#if available > 0}
+      <button disabled={busy || pickedCount === 0} onclick={() => void addPicked()}>
+        {t(locale, "words_add_selected", { n: pickedCount })}
+      </button>
+      <button class="link toggle" onclick={toggleAll}>
+        {t(locale, pickedCount < available ? "words_select_all" : "words_select_none")}
       </button>
     {:else}
       <p class="hint">{t(locale, "words_all_added")}</p>
@@ -219,7 +235,18 @@
 
     <ul>
       {#each topic.words as word, index (index)}
-        <li><span>{word.foreign}</span><span class="hint">{word.ru}</span></li>
+        <li class:have={word.in_cards}>
+          <label>
+            <input
+              type="checkbox"
+              checked={word.in_cards || picked[index]}
+              disabled={word.in_cards || busy}
+              onchange={(event) => (picked[index] = event.currentTarget.checked)}
+            />
+            <span class="foreign">{word.foreign}</span>
+            <span class="hint">{word.ru}</span>
+          </label>
+        </li>
       {/each}
     </ul>
   {:else if !error}
@@ -283,15 +310,41 @@
   }
 
   li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
     border-bottom: 1px solid var(--bg-secondary);
   }
 
-  li .hint {
+  label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    cursor: pointer;
+  }
+
+  input {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--button);
+  }
+
+  .foreign {
+    flex: 1;
+  }
+
+  label .hint {
     text-align: right;
+  }
+
+  li.have label {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .toggle {
+    align-self: flex-start;
+    padding: 4px 0;
   }
 
   .error {

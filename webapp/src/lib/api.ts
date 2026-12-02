@@ -41,7 +41,8 @@ export interface Api {
   saveTranslation(translationId: string, optionIndex: number): Promise<SavedCard>;
   wordbank(): Promise<Wordbank>;
   wordbankTopic(topicNumber: number): Promise<WordbankTopic>;
-  addWordbankTopic(topicNumber: number): Promise<WordbankAddResult>;
+  // `words`: the foreign sides of the ticked words; without it the whole topic is added.
+  addWordbankTopic(topicNumber: number, words?: string[]): Promise<WordbankAddResult>;
   settings(): Promise<UserSettings>;
   updateSettings(update: SettingsUpdate): Promise<UserSettings>;
   subscribePush(subscription: PushSubscriptionBody): Promise<void>;
@@ -143,8 +144,11 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
       }),
     wordbank: () => request<Wordbank>(fetchImpl, authorization, "/api/wordbank"),
     wordbankTopic: (topicNumber) => request<WordbankTopic>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`),
-    addWordbankTopic: (topicNumber) =>
-      request<WordbankAddResult>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`, { method: "POST" }),
+    addWordbankTopic: (topicNumber, words) =>
+      request<WordbankAddResult>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`, {
+        method: "POST",
+        ...(words === undefined ? {} : { body: JSON.stringify({ words }) }),
+      }),
     settings: () => request<UserSettings>(fetchImpl, authorization, "/api/settings"),
     updateSettings: (update) =>
       request<UserSettings>(fetchImpl, authorization, "/api/settings", { method: "PUT", body: JSON.stringify(update) }),

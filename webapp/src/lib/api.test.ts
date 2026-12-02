@@ -87,6 +87,7 @@ describe("createApi", () => {
     await api.wordbank();
     await api.wordbankTopic(10001);
     await api.addWordbankTopic(10001);
+    await api.addWordbankTopic(10001, ["dom", "kot"]);
     await api.settings();
     await api.updateSettings({ reminders_per_day: 3 });
 
@@ -95,6 +96,7 @@ describe("createApi", () => {
       ["/api/wordbank", "GET", undefined],
       ["/api/wordbank/topics/10001", "GET", undefined],
       ["/api/wordbank/topics/10001", "POST", undefined],
+      ["/api/wordbank/topics/10001", "POST", '{"words":["dom","kot"]}'],
       ["/api/settings", "GET", undefined],
       ["/api/settings", "PUT", '{"reminders_per_day":3}'],
     ]);

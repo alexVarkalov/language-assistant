@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -62,6 +63,14 @@ class WordbankService:
                     progress[topic.number] = have
         return progress
 
+    async def words_in_cards(self, *, user_id: int, topic: Topic) -> list[bool]:
+        """For each word of the topic, in order: whether the user already has it as a card (as `topic_progress`)."""
+        foreign_lang = self._foreign_lang()
+        if foreign_lang is None:
+            return [False] * len(topic.words)
+        existing = await self._existing_by_foreign_word(user_id, foreign_lang)
+        return [same_word_key(word.foreign) in existing for word in topic.words]
+
     async def _existing_by_foreign_word(self, user_id: int, foreign_lang: str) -> dict[str, int]:
         """The user's cards in this pair, keyed by each foreign-side translation (see `same_word_key`)."""
         cards = await self._card_repo.list_for_user(
@@ -74,27 +83,32 @@ class WordbankService:
                 index.setdefault(same_word_key(translation), card.id)
         return index
 
-    async def add_topic_words(self, *, user_id: int, topic_number: int) -> WordbankAddResult | None:
+    async def add_topic_words(
+        self, *, user_id: int, topic_number: int, words: Collection[str] | None = None
+    ) -> WordbankAddResult | None:
+        """
+        Adds the topic's words as cards: all of them (the chat's "Add all"), or only those whose foreign side is
+        in `words` (the app, where the user ticks words). `skipped` counts within what was asked for.
+        """
         found = find_topic(self._sections, topic_number)
         if found is None:
             return None
         _, topic = found
+        chosen = topic.words if words is None else tuple(word for word in topic.words if word.foreign in words)
 
         # Every wordbank is Russian -> this deployment's other language (the file deployed with it); map it
         # onto whichever configured side is Russian.
         foreign_lang = self._foreign_lang()
         if foreign_lang is None:
-            return WordbankAddResult(topic_title=topic.title, added=0, skipped=len(topic.words))
+            return WordbankAddResult(topic_title=topic.title, added=0, skipped=len(chosen))
         if self._settings.source_lang == "RU":
-            pairs = [(word, word.ru, word.foreign) for word in topic.words]
+            pairs = [(word, word.ru, word.foreign) for word in chosen]
         else:
-            pairs = [(word, word.foreign, word.ru) for word in topic.words]
+            pairs = [(word, word.foreign, word.ru) for word in chosen]
 
         # Only words with details can enrich anything; skip the lookup for plain wordbanks.
         existing = (
-            await self._existing_by_foreign_word(user_id, foreign_lang)
-            if any(word.details for word in topic.words)
-            else {}
+            await self._existing_by_foreign_word(user_id, foreign_lang) if any(word.details for word in chosen) else {}
         )
         first_review = datetime.now(tz=UTC) + timedelta(minutes=self._settings.short_review_interval_minutes)
         added = enriched = folded = 0
@@ -158,7 +172,7 @@ class WordbankService:
         return WordbankAddResult(
             topic_title=topic.title,
             added=added,
-            skipped=len(topic.words) - added,
+            skipped=len(chosen) - added,
             enriched=enriched,
             folded=folded,
         )

@@ -186,14 +186,18 @@ topic's words the user already has as cards (`WordbankService.topic_progress`: m
 
 ### `GET /api/wordbank/topics/{n}`
 
-One topic with all its words: `{ "number", "title", "book", "section", "words": [{ "ru", "foreign" }],
-"added_count" }`. Errors: `404 wordbank_disabled`, `404 topic_not_found`.
+One topic with all its words: `{ "number", "title", "book", "section", "words": [{ "ru", "foreign", "in_cards" }],
+"added_count" }`. `in_cards` says whether the user already has that word as a card (same match as `added_count`);
+the app shows those ticked and locked. Errors: `404 wordbank_disabled`, `404 topic_not_found`.
 
 ### `POST /api/wordbank/topics/{n}`
 
 Adds the topic's words, exactly as the chat's "Add all" button (`WordbankService.add_topic_words`: words the user
 already has are skipped or enriched, never duplicated) → `{ "topic_title", "added", "skipped", "enriched",
-"folded", "first_review_at" }`. Errors as above.
+"folded", "first_review_at" }`. Optional body `{ "words": ["dom", ...] }` (1–1000 `foreign` values from the
+topic) adds only those: the app lets the user untick words; no body adds the whole topic (the chat has no
+selection). `skipped` counts within the chosen words. Errors as above, plus `422 unknown_words` (a word that is
+not in the topic) and `422 validation_error`.
 
 ### `GET /api/settings`, `PUT /api/settings`
 

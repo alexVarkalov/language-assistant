@@ -194,6 +194,7 @@ class WordbankResponse(BaseModel):
 class WordbankWord(BaseModel):
     ru: str
     foreign: str
+    in_cards: bool  # the user already has this word as a card (the app shows it ticked and greyed out)
 
 
 class WordbankTopicResponse(BaseModel):
@@ -203,6 +204,11 @@ class WordbankTopicResponse(BaseModel):
     section: str
     words: list[WordbankWord]
     added_count: int
+
+
+class WordbankAddRequest(BaseModel):
+    # The foreign side of each word to add, as listed by GET /api/wordbank/topics/{n}. No body: all words.
+    words: list[str] = Field(min_length=1, max_length=1000)
 
 
 class WordbankAddResponse(BaseModel):

@@ -86,6 +86,34 @@ async def test_add_topic_words_counts_added_and_skipped() -> None:
 
 
 @pytest.mark.asyncio
+async def test_add_topic_words_adds_only_the_chosen_words() -> None:
+    card_repo = AsyncMock()
+    card_repo.insert_if_missing.return_value = True
+    service = WordbankService(_sections(), card_repo, _settings())
+
+    result = await service.add_topic_words(user_id=1, topic_number=1, words={"ty", "nie-ma"})
+
+    assert result is not None
+    assert (result.added, result.skipped) == (1, 0)
+    (insert,) = card_repo.insert_if_missing.await_args_list
+    assert insert.kwargs["target_text"] == "ty"
+
+
+@pytest.mark.asyncio
+async def test_words_in_cards_flags_each_word_of_the_topic() -> None:
+    card_repo = AsyncMock()
+    card_repo.list_for_user.return_value = [replace(_card(1, "ты", "ty (неформально)"), target_lang="PL")]
+    service = WordbankService(_sections(), card_repo, _settings())
+    found = service.get_topic(1)
+    assert found is not None
+
+    assert await service.words_in_cards(user_id=1, topic=found[1]) == [False, True]
+    assert await WordbankService(_sections(), card_repo, _settings("EN", "PL")).words_in_cards(
+        user_id=1, topic=found[1]
+    ) == [False, False]
+
+
+@pytest.mark.asyncio
 async def test_add_topic_words_maps_direction_when_pair_is_reversed() -> None:
     card_repo = AsyncMock()
     card_repo.insert_if_missing.return_value = True

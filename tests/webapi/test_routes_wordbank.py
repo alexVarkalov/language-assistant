@@ -110,7 +110,7 @@ async def test_topic_preview_lists_all_words(wb_app: FastAPI) -> None:
         "title": "Местоимения",
         "book": "",
         "section": "Основы",
-        "words": [{"ru": "я", "foreign": "ja"}, {"ru": "ты", "foreign": "ty"}],
+        "words": [{"ru": "я", "foreign": "ja", "in_cards": True}, {"ru": "ты", "foreign": "ty", "in_cards": False}],
         "added_count": 1,
     }
 
@@ -127,6 +127,32 @@ async def test_add_topic_adds_the_words_and_reports_counts(wb_app: FastAPI, card
     assert body == {"topic_title": "Дом", "added": 1, "skipped": 0, "enriched": 0, "folded": 0}
     assert before + timedelta(minutes=9) < first_review < before + timedelta(minutes=11)
     assert card_repo.insert_if_missing.await_args.kwargs["user_id"] == 123
+
+
+@pytest.mark.asyncio
+async def test_add_topic_adds_only_the_ticked_words(wb_app: FastAPI, card_repo: AsyncMock) -> None:
+    async with _client(wb_app) as client:
+        response = await client.post("/api/wordbank/topics/1", headers=auth_header(), json={"words": ["ty"]})
+
+    assert response.status_code == 200
+    assert (response.json()["added"], response.json()["skipped"]) == (1, 0)
+    (insert,) = card_repo.insert_if_missing.await_args_list
+    assert {insert.kwargs["source_text"], insert.kwargs["target_text"]} == {"ty", "ты"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("words", "error"), [(["ty", "dom"], "unknown_words"), ([], "validation_error"), ("ty", "validation_error")]
+)
+async def test_add_topic_rejects_a_bad_selection(
+    wb_app: FastAPI, card_repo: AsyncMock, words: object, error: str
+) -> None:
+    async with _client(wb_app) as client:
+        response = await client.post("/api/wordbank/topics/1", headers=auth_header(), json={"words": words})
+
+    assert response.status_code == 422
+    assert response.json()["error"] == error
+    card_repo.insert_if_missing.assert_not_awaited()
 
 
 @pytest.mark.asyncio
