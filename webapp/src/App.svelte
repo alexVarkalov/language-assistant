@@ -427,8 +427,12 @@
     display: none;
   }
 
-  /* Sits at the bottom of #app's column, edge to edge, over the home-indicator inset. */
+  /* Sits at the bottom of #app's column, edge to edge, over the home-indicator inset; sticky, so a long
+     pane (a wordbank topic) scrolls under it instead of pushing it below the fold. */
   .tabbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
     display: flex;
     margin: 12px -16px calc(-16px - env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
