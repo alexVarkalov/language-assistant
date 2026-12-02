@@ -622,6 +622,24 @@ The user signs in to each pair once (Settings → Languages, or the pair chips o
 `/login` code from that pair's bot. Reminders carry the pair in the title and tag (`due-RU-DE`), so they sit
 side by side; the home-screen badge is the sum (kept in the `vocab-badge` cache by both the app and `sw.js`).
 
+## Announcing changes to users
+
+`scripts/announce.py` sends a one-off "what's new" message to everyone who may use the bots (allowed users and
+admins), each person once even if they use several bots, in their bot language. Run it on the host from any
+checkout, listing every deployment's `.env`; the first bot a person may use sends it:
+
+```bash
+cd /home/app/language-assistant
+ENVS="--env /home/app/language-assistant/.env --env /home/app/language-assistant-ru-en/.env --env /home/app/language-assistant-ru-de/.env"
+uv run python -m scripts.announce $ENVS --ru news.ru.html --en news.en.html                     # dry run: counts + texts
+uv run python -m scripts.announce $ENVS --ru news.ru.html --en news.en.html --admins-only --send  # preview to yourself
+uv run python -m scripts.announce $ENVS --ru news.ru.html --en news.en.html --send               # everyone
+```
+
+Texts are Telegram HTML, up to 4096 characters. People who blocked a bot are counted as unreachable, not as
+failures; anything else (bad HTML, network) is listed and the exit code is 1. Announcements are rare and
+deliberate: the owner decides each one (CLAUDE.md § "Announcements").
+
 ## Alternative: keep bot + Postgres on the Pi, API on the VPS
 
 Only the API needs to be public; the bot can stay where it is. Then the VPS API must reach the Pi's

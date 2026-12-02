@@ -229,10 +229,15 @@ def normalize_locale(value: str | None) -> str:
 
 
 def resolve_user_locale(user: BotUser) -> str:
-    if user.preferred_locale:
-        return normalize_locale(user.preferred_locale)
-    if user.language_code:
-        return normalize_locale(user.language_code.split("-", maxsplit=1)[0])
+    return resolve_locale(user.preferred_locale, user.language_code)
+
+
+def resolve_locale(preferred_locale: str | None, language_code: str | None) -> str:
+    """The user's locale from the stored choice, else their Telegram language (the raw `users` columns)."""
+    if preferred_locale:
+        return normalize_locale(preferred_locale)
+    if language_code:
+        return normalize_locale(language_code.split("-", maxsplit=1)[0])
     return DEFAULT_LOCALE
 
 

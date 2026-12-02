@@ -245,6 +245,13 @@ With `push_service` set, `due_poll` first tries the user's Web Push subscription
   fails; an `OnFailure=alert@%n.service` drop-in on each unit reports a crash immediately. Both are set up in
   `docs/miniapp/deployment.md` § 11. Neither is in this repo: they hold the host's layout and read the token
   from `.env`.
+- **Announcements**: `scripts/announce.py` messages every user of all three bots once (dry run by default;
+  `docs/miniapp/deployment.md` § "Announcing changes"). The owner alone decides whether a change is worth
+  announcing. After shipping something users would notice (a new feature, a changed flow, a fixed annoyance
+  they reported), end the report with a short draft in Russian and English (Russian with the formal "вы",
+  Telegram HTML, a few lines, no internals) and ask whether to send it; never suggest it for internal
+  changes (refactors, docs, tests, ops). Send only after an explicit yes for that text: dry run first and
+  report the counts, then `--send`. Never send on your own initiative or because a draft was approved earlier.
 - **Backups**: nightly `pg_dump` of every database via cron on the droplet (`/home/app/backups`, 30-day
   retention) plus weekly Droplet snapshots. Restore path is in `deployment.md` §10.
 - **Bot command menus are not set by code**: the `/` menu of each bot is configured by hand (BotFather or
