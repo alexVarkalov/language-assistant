@@ -163,7 +163,8 @@ WEBAPP_API_HOST=127.0.0.1
 WEBAPP_API_PORT=8080
 WEBAPP_INITDATA_MAX_AGE=86400
 
-# Optional: notifications for the installed app (Web Push). One key per deployment, a secret like the
+# Optional: notifications for the installed app (Web Push). One key per deployment (pairs that share one
+# installed app need the same key, see "One app for all pairs"), a secret like the
 # others: `uv run python scripts/generate_vapid_key.py >> .env`. Restart both services after adding it.
 # Changing it later makes every phone re-subscribe on its next app start (Telegram reminders meanwhile).
 VAPID_PRIVATE_KEY=...
@@ -316,7 +317,7 @@ cd /home/app/language-assistant
 git pull origin main
 uv sync --frozen --extra api
 sudo systemctl restart language-assistant-api language-assistant-bot
-# frontend, when webapp/ changed: build locally, rsync dist/ (step 6)
+# frontend, when webapp/ changed: build locally, rsync dist/ (step 6) to every site root, one per pair
 bash scripts/check_deployment.sh language-assistant 8080     # <- do not skip this
 ```
 

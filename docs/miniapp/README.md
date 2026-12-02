@@ -51,7 +51,8 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
   etc., or `APP_NAME`. Still no multi-pair backend.
 - **Frontend rule**: `App.svelte` boots in Telegram mode when `initData` is non-empty, otherwise in installed
   mode (token in `localStorage` via `lib/session.ts`, `Login` screen, Refresh/Sign out on `Done`, queue
-  reloaded on `visibilitychange`). Signed-in screens sit under a bottom tab bar (`App.svelte`); the tab panes
+  reloaded on `visibilitychange`). Signed-in screens sit above a bottom tab bar (`App.svelte`, sticky, so it
+  stays on screen over a long wordbank topic); the tab panes
   stay mounted and are only hidden, so a review in progress or a typed word survives a switch, and the queue
   is reloaded *quietly* (`loadQueue(true)`, no loading screen) when coming back to an "all done" Review tab. Tabs that
   fetch their own data get an `active` prop and load when first shown (Wordbank: then refresh its progress quietly;
@@ -73,7 +74,7 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 |---|---|---|
 | 1 | `/login` codes, bearer sessions, manifest + icons, login screen, dark-mode fallbacks, safe areas | **Shipped** (`0fe5005`, fix `8cd476a`), all three bots |
 | 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
-| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings | **Done**, 2026-12-02 |
+| 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings; then a topic's words can be ticked one by one (`in_cards`, optional `words` body; Select all / Clear all) | **Done**, 2026-12-02 |
 | 4 | Web Push: `VAPID_PRIVATE_KEY`, `push_subscriptions` table, `PUT`/`DELETE /api/push/subscription`, `POST /api/push/test`, `sw.js`, Settings → Notifications; `due_poll` pushes first and falls back to Telegram | **Done**, 2026-12-02 |
 | 5 | One app for all pairs: `/pairs.json` + proxied APIs, per-pair tokens, switcher, Settings → Languages; one VAPID key for all pairs, per-pair reminder tag and title, badge summed over pairs; `APP_NAME` | **Done**, 2026-12-02 |
 

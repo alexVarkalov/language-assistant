@@ -220,7 +220,9 @@ WNS, Apple; https, port 443), since the server POSTs to them. Errors: `404 push_
 
 Reminders: when `due_poll` (bot process) finds a user due, it first tries their subscriptions; if at least
 one device accepts, no Telegram message is sent, otherwise the usual one goes out. A `404`/`410` from a push
-service deletes that subscription. The app re-sends its subscription on every start (`syncPush`), which
+service deletes that subscription. A reminder's title ends in the pair (" · DE", `Settings.pair_label`) and
+its tag is `due-<SOURCE>-<TARGET>`, so with one app for several pairs each pair's reminder replaces only its own.
+The app re-sends its subscription on every start (`syncPush`), which
 covers rotated endpoints and a changed VAPID key.
 
 ### `POST /api/auth/login` (no auth)
@@ -236,7 +238,8 @@ Revokes the `Bearer` token it is sent with; `204` either way.
 
 The web app manifest (`application/manifest+json`). Served by the API, not as a static file, so the three
 deployments sharing one frontend build install under their own names (`short_name` "Vocab DE": the
-non-native language). Icons are static files in `webapp/public/`.
+non-native language). `APP_NAME` in `.env` overrides both `name` and `short_name` (the site that serves one app
+for every pair uses "Vocab"). Icons are static files in `webapp/public/`.
 
 ## Versioning
 
