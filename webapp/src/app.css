@@ -48,11 +48,11 @@ body {
   overscroll-behavior: none;
 }
 
-/* --app-height is window.innerHeight (main.ts): viewport units overshoot on iOS, see there. */
+/* --app-height is window.innerHeight, set outside Telegram only (main.ts: viewport units overshoot on iOS, and
+   telegram-web-app.js sets --tg-viewport-stable-height to 100vh outside Telegram). */
 #app {
   min-height: 100vh;
-  min-height: 100dvh;
-  min-height: var(--tg-viewport-stable-height, var(--app-height, 100dvh));
+  min-height: var(--app-height, var(--tg-viewport-stable-height, 100dvh));
   display: flex;
   flex-direction: column;
   padding: 16px;
