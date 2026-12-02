@@ -127,6 +127,24 @@ With `push_service` set, `due_poll` first tries the user's Web Push subscription
 
 ### Conventions worth knowing before editing
 
+- **Docs are part of the change**: every commit that changes behaviour, a setting, a command, an endpoint or
+  the deployment updates the matching docs in the same commit, without being asked. Before committing, go
+  through this map for the files the diff touches and grep the docs for the names you changed (old ones
+  too, to catch stale text):
+
+  | Code | Docs |
+  |---|---|
+  | `config.py` (a setting) | `.env.example`, README § Configuration, `.env` sample in `docs/miniapp/deployment.md` § 3 if a deployment needs it |
+  | `handlers/` (a command, chat behaviour) | README § Bot usage / § Wordbank; the bots' `/` menus by hand (see below) |
+  | `webapi/routes/`, `webapi/schemas.py` | `docs/miniapp/api.md` |
+  | `webapp/` (a screen, app behaviour) | `docs/miniapp/README.md` § "Installed app" (and its phase table) |
+  | host, nginx, systemd, deploy steps | `docs/miniapp/deployment.md`; host-specific values go to memory, never the repo |
+  | layering, conventions, a new service | this file |
+
+  Say in the final report which docs were updated, or that none were affected. `tests/test_docs.py`
+  catches the mechanical gaps (a setting, command or endpoint nobody documented); whether the text is
+  still true is on you.
+
 - **i18n**: all user-facing strings go through `t(locale, key, **kwargs)` in `i18n.py`. When adding a string, add
   the key for every supported locale in the same change — never hardcode English/Russian in handlers.
 - **Access control**: new users default to blocked (`is_allowed=False`); `ADMIN_USER_IDS` always bypass. Use

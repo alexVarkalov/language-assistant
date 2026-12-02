@@ -16,6 +16,9 @@ schedules reviews with FSRS or the original SM-2 style algorithm (`SCHEDULER`, p
 - Self-grading flow (`Again`, `Hard`, `Good`, `Easy`, each showing when the card would come back) in the
   Telegram Mini App
 - Review direction follows how well you know a card: recognise it first, produce it later
+- The same app installs on a phone's home screen and works without Telegram (sign in with a `/login` code
+  from the bot): reviews, translate and save, the wordbank, settings and push reminders, one app for every
+  language pair (see [Mini App](#mini-app-telegram-web-app))
 - PostgreSQL persistence via SQLAlchemy ORM
 
 ## Tech stack
@@ -84,16 +87,23 @@ Environment variables:
   (`python -m vocab_bot.webapi`). Defaults: `127.0.0.1` / `8080`.
 - `WEBAPP_INITDATA_MAX_AGE` (optional): max accepted age of Telegram `initData` in seconds (minimum 60).
   Default: `86400`.
+- `VAPID_PRIVATE_KEY` (optional): turns on push reminders to the installed app (Web Push); make one with
+  `uv run python scripts/generate_vapid_key.py`. Pairs that share one installed app must use the same key.
+- `APP_NAME` (optional): the installed app's name (e.g. `Vocab`). Default: "Vocab" plus the foreign
+  language, e.g. "Vocab DE".
+- `TTS_VOICES` (optional): per-language voice overrides for pronunciation, `LANG:voice` comma-separated
+  (see `edge-tts --list-voices`); see `TTS_PROVIDER` under [Bot usage](#bot-usage).
 
 ## Bot usage
 
 - Send `/start` to see instructions.
 - Send `/menu` (or `/settings`) to open an interactive settings menu (interface language, reminder frequency).
 - Send `/locale ru` (or `/localization ru`) to switch bot interface language to Russian.
-- Send `/timezone Europe/Warsaw` to set your local timezone for review times and reminders.
+- Send `/timezone Europe/Warsaw` (or `/tz Europe/Warsaw`) to set your local timezone for review times and reminders.
 - Send `/reminders 1`, `/reminders 2` or `/reminders 3` to choose how many review reminders a day you get
   (default 1). They go out at 09:00 / 09:00 and 19:00 / 09:00, 14:00 and 19:00 in your timezone, and only
   when you actually have cards to review.
+- Send `/login` to get a one-time code for signing in to the installed app (valid for ten minutes).
 - Send a word/phrase in either of the deployment's two languages — the bot detects which one and translates
   to the other.
 - Click `Save & learn` to create/update a card.
@@ -152,7 +162,11 @@ uv run vocab-bot-api        # or: python -m vocab_bot.webapi  (binds WEBAPP_API_
 ```
 
 Requests are authenticated with Telegram `initData` (HMAC-signed by Telegram with your bot token), so there
-are no passwords or sessions; access follows the same allow/block list as the chat. `WEBAPP_URL` (required)
+are no passwords; access follows the same allow/block list as the chat. The same frontend also runs as an
+installed app outside Telegram: the user sends `/login` to the bot, types the code into the app and gets a
+long-lived token (`Authorization: Bearer`), still for the same Telegram account, cards and settings. With
+`VAPID_PRIVATE_KEY` set it gets push reminders instead of Telegram messages, and one site can serve a single
+app for every language pair. `WEBAPP_URL` (required)
 is the public `https://` URL where the frontend is served; the bot uses it for the Menu Button and the "Open
 in app" button on review reminders. Design, API contract, implementation plan and VPS deployment guide:
 [`docs/miniapp/`](docs/miniapp/README.md).
