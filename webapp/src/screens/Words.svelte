@@ -106,9 +106,8 @@
     }
   }
 
-  function toggleAll(): void {
+  function pickAll(tick: boolean): void {
     if (topic === null) return;
-    const tick = pickedCount < available;
     picked = topic.words.map((word) => tick && !word.in_cards);
   }
 
@@ -223,11 +222,16 @@
       </section>
     {/if}
     {#if available > 0}
+      <div class="pick">
+        <button disabled={busy || pickedCount === available} onclick={() => pickAll(true)}>
+          {t(locale, "words_select_all")}
+        </button>
+        <button disabled={busy || pickedCount === 0} onclick={() => pickAll(false)}>
+          {t(locale, "words_select_none")}
+        </button>
+      </div>
       <button disabled={busy || pickedCount === 0} onclick={() => void addPicked()}>
         {t(locale, "words_add_selected", { n: pickedCount })}
-      </button>
-      <button class="link toggle" onclick={toggleAll}>
-        {t(locale, pickedCount < available ? "words_select_all" : "words_select_none")}
       </button>
     {:else}
       <p class="hint">{t(locale, "words_all_added")}</p>
@@ -342,9 +346,16 @@
     cursor: default;
   }
 
-  .toggle {
-    align-self: flex-start;
-    padding: 4px 0;
+  .pick {
+    display: flex;
+    gap: 8px;
+  }
+
+  .pick button {
+    flex: 1;
+    padding: 10px 12px;
+    background: var(--bg-secondary);
+    color: var(--text);
   }
 
   .error {
