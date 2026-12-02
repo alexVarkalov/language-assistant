@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.webapi.conftest import make_settings
 from vocab_bot.config import Settings, _parse_user_ids
 from vocab_bot.lang_detect import UnsupportedLanguagePairError
 from vocab_bot.webpush import generate_private_key
@@ -243,3 +244,20 @@ def test_rejects_a_malformed_vapid_key(monkeypatch: pytest.MonkeyPatch, value: s
 
     with pytest.raises(ValueError, match="VAPID_PRIVATE_KEY"):
         Settings.from_env()
+
+
+def test_app_name_is_optional(monkeypatch: pytest.MonkeyPatch) -> None:
+    _minimal_env(monkeypatch)
+    monkeypatch.delenv("APP_NAME", raising=False)
+    assert Settings.from_env().app_name is None
+
+    monkeypatch.setenv("APP_NAME", " Vocab ")
+    assert Settings.from_env().app_name == "Vocab"
+
+
+@pytest.mark.parametrize(
+    ("source", "target", "native", "label"),
+    [("RU", "DE", "RU", "DE"), ("PL", "RU", "RU", "PL"), ("PL", "RU", None, "PL↔RU")],
+)
+def test_pair_label_names_the_foreign_language(source: str, target: str, native: str | None, label: str) -> None:
+    assert make_settings(source_lang=source, target_lang=target, native_lang=native).pair_label == label

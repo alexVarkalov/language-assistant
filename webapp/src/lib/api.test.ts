@@ -7,6 +7,21 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 describe("createApi", () => {
+  it("sends every call of another language pair under its base", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { token: "t" }));
+    const api = createApi(bearerAuth("tok"), fetchImpl, "/de/api");
+
+    await api.me();
+    await api.audio(3);
+    await login("123456", fetchImpl, "/de/api");
+
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "/de/api/me",
+      "/de/api/reviews/3/audio",
+      "/de/api/auth/login",
+    ]);
+  });
+
   it("sends the tma Authorization header", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { telegram_id: 1 }));
     const api = createApi(tmaAuth("query_id=1&hash=abc"), fetchImpl);

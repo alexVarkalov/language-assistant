@@ -63,6 +63,16 @@ class Settings:
     # Web Push to the installed app (vocab_bot/webpush.py): the VAPID private key, base64url of the raw
     # 32-byte P-256 scalar (scripts/generate_vapid_key.py). None = no push; reminders go to Telegram only.
     vapid_private_key: str | None = None
+    # APP_NAME: the installed app's name in the manifest instead of "Vocab DE" — for the site that serves
+    # the one app for every language pair (docs/miniapp/deployment.md § "One app for all pairs").
+    app_name: str | None = None
+
+    @property
+    def pair_label(self) -> str:
+        """The pair as the user calls it: the foreign language ("DE"), or both ("PL↔RU") without NATIVE_LANG."""
+        pair = (self.source_lang, self.target_lang)
+        foreign = [lang for lang in pair if lang != self.native_lang]
+        return foreign[0] if len(foreign) == 1 else "↔".join(pair)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -169,6 +179,7 @@ class Settings:
             tts_voices=tts_voices,
             tts_cache_dir=tts_cache_dir,
             vapid_private_key=vapid_private_key,
+            app_name=os.environ.get("APP_NAME", "").strip()[:30] or None,
         )
 
 

@@ -13,9 +13,23 @@
     // Installed app only (outside Telegram there is nothing to close): reload the queue / sign out.
     onrefresh?: () => void;
     onlogout?: () => void;
+    logoutLabel?: string;
+    // Other language pairs of the installed app that have cards due: a button each to switch to it.
+    others?: { label: string; count: number; open: () => void }[];
   }
 
-  let { locale, timezone, graded, nextReviewAt, canLoadMore, onloadmore, onrefresh, onlogout }: Props = $props();
+  let {
+    locale,
+    timezone,
+    graded,
+    nextReviewAt,
+    canLoadMore,
+    onloadmore,
+    onrefresh,
+    onlogout,
+    logoutLabel,
+    others = [],
+  }: Props = $props();
 </script>
 
 <div class="centered">
@@ -28,6 +42,9 @@
   {:else}
     <p class="hint">{t(locale, "done_none")}</p>
   {/if}
+  {#each others as other (other.label)}
+    <button onclick={other.open}>{t(locale, "done_other", { label: other.label, count: other.count })}</button>
+  {/each}
   {#if canLoadMore}
     <button onclick={onloadmore}>{t(locale, "load_more")}</button>
   {:else if onrefresh}
@@ -36,7 +53,7 @@
     <button onclick={() => getWebApp()?.close()}>{t(locale, "close")}</button>
   {/if}
   {#if onlogout}
-    <button class="link" onclick={onlogout}>{t(locale, "logout")}</button>
+    <button class="link" onclick={onlogout}>{logoutLabel ?? t(locale, "logout")}</button>
   {/if}
 </div>
 

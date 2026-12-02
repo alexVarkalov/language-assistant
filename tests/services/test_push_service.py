@@ -89,6 +89,19 @@ async def test_notify_due_sends_a_localized_reminder_to_every_device() -> None:
 
 
 @pytest.mark.asyncio
+async def test_each_language_pair_tags_its_reminder_so_one_app_shows_them_side_by_side() -> None:
+    repo = AsyncMock()
+    repo.list_for_user.return_value = [PushSubscription(FCM, "p", "a")]
+    sender = AsyncMock()
+    service = PushService(repo, sender, pair="RU-DE", label="DE")
+
+    await service.notify_due(make_user(telegram_id=7, preferred_locale="ru"), 2)
+
+    payload = json.loads(sender.send.await_args.kwargs["payload"])
+    assert (payload["title"], payload["tag"]) == ("Пора повторять · DE", "due-RU-DE")
+
+
+@pytest.mark.asyncio
 async def test_a_dead_subscription_is_forgotten_and_a_failing_one_kept() -> None:
     subs = [PushSubscription(FCM, "p1", "a1"), PushSubscription(APPLE, "p2", "a2")]
     service, repo, sender = _service(subs)

@@ -2,7 +2,8 @@
 The web app manifest that makes the Mini App installable as a home-screen app.
 
 It is served by the API rather than as a static file because the three deployments share one frontend
-build but should install under different names ("Vocab DE", "Vocab EN", ...).
+build but should install under different names ("Vocab DE", "Vocab EN", ...), or under APP_NAME on the
+site that serves one app for all of them.
 """
 
 from __future__ import annotations
@@ -19,12 +20,10 @@ THEME_COLOR = "#2481cc"
 
 @router.get("/manifest.webmanifest")
 async def manifest(settings: SettingsDep) -> JSONResponse:
-    pair = (settings.source_lang, settings.target_lang)
-    foreign = [lang for lang in pair if lang != settings.native_lang]
-    short = foreign[0] if len(foreign) == 1 else "↔".join(pair)
+    pair = "↔".join((settings.source_lang, settings.target_lang))
     body = {
-        "name": f"Vocab {'↔'.join(pair)}",
-        "short_name": f"Vocab {short}",
+        "name": settings.app_name or f"Vocab {pair}",
+        "short_name": settings.app_name or f"Vocab {settings.pair_label}",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",

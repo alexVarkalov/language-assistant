@@ -14,13 +14,30 @@
     active: boolean;
     // Saved settings, so the parent can switch the app's language and time zone at once.
     onchange: (settings: UserSettings) => void;
-    // Installed app only: the server's VAPID key when it sends notifications (null: no switch at all).
+    // Installed app only: the server's VAPID key when it sends notifications (null: no switch at all), and
+    // every signed-in pair's API that shares it (one device subscription serves them all).
     pushKey?: string | null;
+    pushApis?: Api[];
+    // Installed app on the site with several pairs: each pair, signed in or not.
+    languages?: { id: string; label: string; signedIn: boolean; current: boolean; signIn: () => void; open: () => void }[];
     onlogout?: () => void;
+    logoutLabel?: string;
     onauthlost?: () => void;
   }
 
-  let { api, locale, langPair, active, onchange, pushKey = null, onlogout, onauthlost }: Props = $props();
+  let {
+    api,
+    locale,
+    langPair,
+    active,
+    onchange,
+    pushKey = null,
+    pushApis = [api],
+    languages = [],
+    onlogout,
+    logoutLabel,
+    onauthlost,
+  }: Props = $props();
 
   const LOCALE_NAMES: Record<string, string> = { en: "English", ru: "Русский" };
 
@@ -97,9 +114,9 @@
     error = "";
     try {
       if (on) {
-        push = await enablePush(api, pushKey);
+        push = await enablePush(pushApis, pushKey);
       } else {
-        await disablePush(api);
+        await disablePush(pushApis);
         push = "off";
       }
     } catch (failure) {
@@ -225,13 +242,32 @@
       </section>
     {/if}
 
+    {#if languages.length > 1}
+      <section>
+        <h3>{t(locale, "languages_title")}</h3>
+        {#each languages as language (language.id)}
+          <div class="language">
+            <span>{language.label}</span>
+            {#if language.current}
+              <span class="hint">✓</span>
+            {:else if language.signedIn}
+              <button class="link" onclick={language.open}>{t(locale, "languages_signed_in")} ›</button>
+            {:else}
+              <button class="link" onclick={language.signIn}>{t(locale, "languages_sign_in")}</button>
+            {/if}
+          </div>
+        {/each}
+        <p class="hint">{t(locale, "languages_hint")}</p>
+      </section>
+    {/if}
+
     <p class="status" aria-live="polite">
       {#if error}<span class="error">{error}</span>{:else}{status}{/if}
     </p>
 
     <p class="hint">{t(locale, "settings_pair", { source: langPair.source, target: langPair.target })}</p>
     {#if onlogout}
-      <button class="link logout" onclick={onlogout}>{t(locale, "logout")}</button>
+      <button class="link logout" onclick={onlogout}>{logoutLabel ?? t(locale, "logout")}</button>
     {/if}
   {/if}
 </div>
@@ -248,6 +284,18 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+
+  .language {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 40px;
+    border-bottom: 1px solid var(--bg-secondary);
+  }
+
+  .language .link {
+    padding: 8px 0;
   }
 
   h3 {

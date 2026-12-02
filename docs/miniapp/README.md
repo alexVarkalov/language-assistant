@@ -42,8 +42,13 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 - **Sign-in**: bot `/login` → 6-digit one-time code → `POST /api/auth/login` → bearer token (see
   [api.md](api.md) § Authentication). A magic link was rejected because an installed iOS web app does not share
   storage with Safari; the Telegram Login Widget because popups are unreliable in standalone mode.
-- **One install per language pair**: each deployment keeps its own host and database; the manifest
-  (`GET /api/manifest.webmanifest`) names the app "Vocab DE" etc. No multi-pair backend.
+- **One app for all pairs** (2026-12-02): each deployment keeps its own bot, API and database, but one site
+  proxies the others under `/<id>/api` and lists them in `/pairs.json` (nginx; [deployment.md](deployment.md)
+  § "One app for all pairs"). The installed app there signs in to each pair separately (a token per API base,
+  `lib/session.ts`), shows a PL / EN / DE switcher with due counts once signed in to two, offers the next pair
+  with due cards on "all done", and lists all pairs under Settings → Languages. Other sites, and every Mini App
+  inside Telegram, keep one pair. The manifest (`GET /api/manifest.webmanifest`) names the app "Vocab DE"
+  etc., or `APP_NAME`. Still no multi-pair backend.
 - **Frontend rule**: `App.svelte` boots in Telegram mode when `initData` is non-empty, otherwise in installed
   mode (token in `localStorage` via `lib/session.ts`, `Login` screen, Refresh/Sign out on `Done`, queue
   reloaded on `visibilitychange`). Signed-in screens sit under a bottom tab bar (`App.svelte`); the tab panes
@@ -70,6 +75,7 @@ are fine only for personal use), so no Capacitor/native build, no e-mail account
 | 2 | Translate + save in the app: `POST /api/translations`, `POST /api/translations/{id}/save` (the chat's pending flow, so `canonical_sides` + `upsert` as before), `Add` screen, bottom tab bar (Review / Add) in both modes | **Done**, 2026-12-02 |
 | 3 | Wordbank + settings: `GET /api/wordbank` (books → sections → topics, with per-topic progress), `GET`/`POST /api/wordbank/topics/{n}` (existing `WordbankService`), `GET/PUT /api/settings` (language, reminders per day, time zone); `Words` and `Settings` tabs (Wordbank only when `/api/me` says `has_wordbank`); Sign out also on Settings | **Done**, 2026-12-02 |
 | 4 | Web Push: `VAPID_PRIVATE_KEY`, `push_subscriptions` table, `PUT`/`DELETE /api/push/subscription`, `POST /api/push/test`, `sw.js`, Settings → Notifications; `due_poll` pushes first and falls back to Telegram | **Done**, 2026-12-02 |
+| 5 | One app for all pairs: `/pairs.json` + proxied APIs, per-pair tokens, switcher, Settings → Languages; one VAPID key for all pairs, per-pair reminder tag and title, badge summed over pairs; `APP_NAME` | **Done**, 2026-12-02 |
 
 Users without notifications on keep getting Telegram reminders; their "Open in app" button opens the Mini App, not the installed app.
 

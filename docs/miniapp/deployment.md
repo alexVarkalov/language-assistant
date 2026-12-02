@@ -581,6 +581,46 @@ the loop in `backup-db.sh`. Budget ≈ 150 MB RAM per extra bot + API pair; a 1 
 Updating (section 8) is per checkout: `git pull` + `uv sync` + restart + `scripts/check_deployment.sh`
 in each directory.
 
+## One app for all pairs (2026-12-02)
+
+The installed app can be one home-screen app for every pair instead of one per pair. The backends stay
+separate; one site (the first deployment's) proxies the other APIs and tells the frontend about them:
+
+1. **nginx**, in that site's `server` block, next to `location /api/`: a block per other pair with the same
+   proxy settings, mapping its prefix onto that API (the trailing `/api/` in `proxy_pass` strips the prefix),
+   plus the list of pairs:
+
+   ```nginx
+   location /de/api/ {
+       limit_req zone=api burst=20 nodelay;
+       proxy_pass http://127.0.0.1:8082/api/;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+       proxy_read_timeout 30s;
+   }
+   location = /pairs.json {
+       default_type application/json;
+       add_header Cache-Control "no-cache";
+       return 200 '{"pairs":[{"id":"pl","api":"/api","label":"PL","bot":"<pl bot username>"},{"id":"de","api":"/de/api","label":"DE","bot":"<de bot username>"}]}';
+   }
+   ```
+
+   The first entry is the site's own `/api` (its token keeps the key older builds used, so nobody signs in
+   again). `lib/pairs.ts` accepts only same-origin paths ending in `/api`. Sites without `/pairs.json` (the
+   SPA fallback answers with `index.html`) keep working with their own pair only, and inside Telegram the app
+   always uses just the bot's own `/api`.
+2. **One VAPID key**: copy that site's `VAPID_PRIVATE_KEY` into every other pair's `.env`. A browser
+   subscription belongs to one key and one origin, and the app sends the same subscription to every pair;
+   pairs with another key are left out of notifications. Changing a key orphans that pair's existing
+   subscriptions (they fail with 403 and Telegram takes over), so do it before people subscribe there.
+3. Optional `APP_NAME=Vocab` in that site's `.env`: the manifest names the app "Vocab" instead of "Vocab PL".
+4. Restart the APIs whose `.env` changed, `nginx -t && systemctl reload nginx`.
+
+The user signs in to each pair once (Settings → Languages, or the pair chips on the sign-in screen), with a
+`/login` code from that pair's bot. Reminders carry the pair in the title and tag (`due-RU-DE`), so they sit
+side by side; the home-screen badge is the sum (kept in the `vocab-badge` cache by both the app and `sw.js`).
+
 ## Alternative: keep bot + Postgres on the Pi, API on the VPS
 
 Only the API needs to be public; the bot can stay where it is. Then the VPS API must reach the Pi's

@@ -38,9 +38,16 @@ class PushService:
     Telegram (see `due_poll`); a subscription the push service calls dead is forgotten on the spot.
     """
 
-    def __init__(self, repo: PushRepository, sender: PushSender) -> None:
+    def __init__(
+        self, repo: PushRepository, sender: PushSender, *, pair: str | None = None, label: str | None = None
+    ) -> None:
         self._repo = repo
         self._sender = sender
+        # One app can show the reminders of several deployments (one per language pair): each gets its own
+        # tag, so they don't replace each other, and the language in the title. `pair` is "PL-RU" (the
+        # app's `lang_pair`), `label` is "PL".
+        self._due_tag = f"due-{pair}" if pair else "due"
+        self._label = label
 
     @property
     def public_key(self) -> str:
@@ -59,10 +66,11 @@ class PushService:
     async def notify_due(self, user: BotUser, due_count: int) -> int:
         """The "N cards to review" reminder; returns how many devices accepted it (0 = use Telegram)."""
         locale = resolve_user_locale(user)
+        title = t(locale, "push_due_title")
         message = {
-            "title": t(locale, "push_due_title"),
+            "title": f"{title} · {self._label}" if self._label else title,
             "body": t_count(locale, "push_due_body", due_count),
-            "tag": "due",
+            "tag": self._due_tag,
             "url": "/",
             "badge": due_count,
         }
@@ -104,4 +112,9 @@ def build_push_service(settings: Settings, repo: PushRepository, client: httpx.A
     """None without VAPID_PRIVATE_KEY. The bot (reminders) and the API (subscribe, test) build the same one."""
     if settings.vapid_private_key is None or settings.webapp_url is None:
         return None
-    return PushService(repo, WebPushSender(settings.vapid_private_key, subject=settings.webapp_url, client=client))
+    return PushService(
+        repo,
+        WebPushSender(settings.vapid_private_key, subject=settings.webapp_url, client=client),
+        pair=f"{settings.source_lang}-{settings.target_lang}",
+        label=settings.pair_label,
+    )

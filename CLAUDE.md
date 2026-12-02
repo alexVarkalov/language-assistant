@@ -27,8 +27,10 @@ for the owner and people they allow. It signs in with a one-time code from the b
 cards and settings are shared. Not meant for app stores: the wordbanks are copyrighted. Keep both auth paths
 working in every change to `webapi/` and `webapp/`. Roadmap (phase 1 shipped; phase 2 — Add tab with
 translate + save, `webapi/routes/translations.py` — done; phase 3 — Wordbank and Settings tabs,
-`webapi/routes/wordbank.py` / `settings.py` — done; phase 4 — Web Push, `webapi/routes/push.py` — done):
-`docs/miniapp/README.md` § "Installed app".
+`webapi/routes/wordbank.py` / `settings.py` — done; phase 4 — Web Push, `webapi/routes/push.py` — done;
+phase 5 — one app for all pairs: the PL site proxies the other APIs under `/<id>/api` and lists them in
+`/pairs.json`, the app keeps a token per pair, `lib/pairs.ts` — done):
+`docs/miniapp/README.md` § "Installed app". All pairs that share the app need the same `VAPID_PRIVATE_KEY`.
 
 **Starting another bot?** `docs/new-bot-playbook.md` distills this project's stack, layer rules, conventions,
 testing approach, deployment recipe and a bootstrap checklist into a copyable recipe for a new Telegram bot repo.

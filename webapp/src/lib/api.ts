@@ -105,16 +105,28 @@ async function send(
   return response;
 }
 
+// Paths below are written as "/api/..."; a language pair served under another base ("/de/api", the
+// one-app-for-all-pairs site, lib/pairs.ts) gets them rewritten here.
+function under(base: string, fetchImpl: FetchLike): FetchLike {
+  if (base === "/api") return fetchImpl;
+  return (input, init) => fetchImpl(input.startsWith("/api/") ? base + input.slice("/api".length) : input, init);
+}
+
 // Trades a one-time code from the bot's /login for a session token (no Authorization header yet).
-export async function login(code: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Promise<string> {
-  const response = await send(fetchImpl, null, "/api/auth/login", {
+export async function login(
+  code: string,
+  fetchImpl: FetchLike = (i, o) => fetch(i, o),
+  base = "/api",
+): Promise<string> {
+  const response = await send(under(base, fetchImpl), null, "/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ code }),
   });
   return ((await response.json()) as LoginResponse).token;
 }
 
-export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) => fetch(i, o)): Api {
+export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) => fetch(i, o), base = "/api"): Api {
+  fetchImpl = under(base, fetchImpl);
   return {
     me: () => request<Me>(fetchImpl, authorization, "/api/me"),
     queue: (limit = 50, first = null) => {

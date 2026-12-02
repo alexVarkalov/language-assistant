@@ -143,6 +143,16 @@ async def test_manifest_names_the_app_after_the_foreign_language(app: FastAPI) -
 
 
 @pytest.mark.asyncio
+async def test_manifest_uses_app_name_when_set(app: FastAPI) -> None:
+    app.state.settings = make_settings(source_lang="RU", target_lang="DE", native_lang="RU", app_name="Vocab")
+
+    async with _client(app) as client:
+        body = (await client.get("/api/manifest.webmanifest")).json()
+
+    assert (body["name"], body["short_name"]) == ("Vocab", "Vocab")
+
+
+@pytest.mark.asyncio
 async def test_manifest_without_native_lang_names_both_languages() -> None:
     app = create_app(make_settings(source_lang="PL", target_lang="RU"), db=object())  # type: ignore[arg-type]
 
