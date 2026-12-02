@@ -46,7 +46,7 @@
     flex: 1;
     position: relative;
     width: 100%;
-    min-height: 240px;
+    min-height: 160px; /* lower, and a short screen scrolls to reach the grade buttons */
     padding: 0;
     background: transparent;
     color: inherit;
