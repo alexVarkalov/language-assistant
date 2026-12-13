@@ -66,6 +66,9 @@ class Settings:
     # APP_NAME: the installed app's name in the manifest instead of "Vocab DE" — for the site that serves
     # the one app for every language pair (docs/miniapp/deployment.md § "One app for all pairs").
     app_name: str | None = None
+    # EXERCISES_PATH: a directory of grammar-test JSON files (vocab_bot/exercises.py), read by the API only.
+    # None hides the app's Tests tab.
+    exercises_path: str | None = None
 
     @property
     def pair_label(self) -> str:
@@ -180,6 +183,7 @@ class Settings:
             tts_cache_dir=tts_cache_dir,
             vapid_private_key=vapid_private_key,
             app_name=os.environ.get("APP_NAME", "").strip()[:30] or None,
+            exercises_path=os.environ.get("EXERCISES_PATH", "").strip() or None,
         )
 
 

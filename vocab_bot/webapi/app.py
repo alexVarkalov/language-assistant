@@ -12,9 +12,11 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from vocab_bot.config import Settings
 from vocab_bot.db import Database
+from vocab_bot.exercises import load_exercises
 from vocab_bot.repositories import (
     AppAuthRepository,
     CardRepository,
+    ExerciseRepository,
     PendingRepository,
     PushRepository,
     UserRepository,
@@ -27,12 +29,14 @@ from vocab_bot.services import (
     build_push_service,
     scheduler_from_settings,
 )
+from vocab_bot.services.exercises import ExerciseService
 from vocab_bot.services.speech import SpeechService
 from vocab_bot.services.wordbank import WordbankService
 from vocab_bot.speech import build_synthesizer
 from vocab_bot.webapi.deps import ApiError
 from vocab_bot.webapi.routes import (
     auth_router,
+    exercises_router,
     manifest_router,
     me_router,
     push_router,
@@ -78,6 +82,13 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
             if settings.wordbank_path is not None
             else None
         )
+        # Grammar tests (EXERCISES_PATH, files only the API reads); None hides the app's Tests tab. A bad file
+        # stops the start, so `scripts/exercises/validate.py` is run before deploying them.
+        app.state.exercise_service = (
+            ExerciseService(load_exercises(settings.exercises_path), ExerciseRepository(database))
+            if settings.exercises_path is not None
+            else None
+        )
         app.state.http_client = httpx.AsyncClient()
         # Same VAPID key as the bot, which sends the reminders; None hides the app's notifications switch.
         app.state.push_service = build_push_service(settings, PushRepository(database), app.state.http_client)
@@ -115,6 +126,7 @@ def create_app(settings: Settings, *, db: Database | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth_router, prefix="/api")
+    app.include_router(exercises_router, prefix="/api")
     app.include_router(manifest_router, prefix="/api")
     app.include_router(me_router, prefix="/api")
     app.include_router(push_router, prefix="/api")

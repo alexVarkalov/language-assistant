@@ -164,3 +164,36 @@ class PushSubscriptionRecord(Base):
     auth: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ExerciseRunRecord(Base):
+    """
+    One go at a grammar test (vocab_bot/exercises.py). The exercises themselves are files, not rows:
+    `exercise_id` is the file name, so there is no foreign key. `score` (gaps right within the allowed
+    tries) is set when the last gap is settled; a run left half-done keeps `finished_at` NULL.
+    """
+
+    __tablename__ = "exercise_runs"
+    __table_args__ = (Index("idx_exercise_runs_user", "user_id", "exercise_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    exercise_id: Mapped[str] = mapped_column(String, nullable=False)
+    gap_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class ExerciseAnswerRecord(Base):
+    """Every answer typed in a run, right or wrong: the tries per gap are counted from these rows."""
+
+    __tablename__ = "exercise_answers"
+    __table_args__ = (Index("idx_exercise_answers_run", "run_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    gap_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    answer: Mapped[str] = mapped_column(String, nullable=False)
+    correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

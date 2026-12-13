@@ -117,6 +117,24 @@ describe("createApi", () => {
     ]);
   });
 
+  it("lists, opens, starts and answers grammar tests", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, {}));
+    const api = createApi(tmaAuth("x"), fetchImpl);
+
+    await api.exercises();
+    await api.exercise("biernik 1.2");
+    await api.startExercise("biernik-1.2");
+    await api.answerExercise(7, 0, "Mecz");
+
+    const calls = fetchImpl.mock.calls.map(([url, init]) => [url, init?.method ?? "GET", init?.body]);
+    expect(calls).toEqual([
+      ["/api/exercises", "GET", undefined],
+      ["/api/exercises/biernik%201.2", "GET", undefined],
+      ["/api/exercises/biernik-1.2/runs", "POST", undefined],
+      ["/api/exercises/runs/7/answers", "POST", '{"gap_index":0,"answer":"Mecz"}'],
+    ]);
+  });
+
   it("sends Hard as quality 2", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(jsonResponse(200, { card_id: 7 }));
     const api = createApi(tmaAuth("x"), fetchImpl);

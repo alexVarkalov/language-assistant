@@ -1,4 +1,5 @@
 from vocab_bot.webapi.routes.auth import router as auth_router
+from vocab_bot.webapi.routes.exercises import router as exercises_router
 from vocab_bot.webapi.routes.manifest import router as manifest_router
 from vocab_bot.webapi.routes.me import router as me_router
 from vocab_bot.webapi.routes.push import router as push_router
@@ -9,6 +10,7 @@ from vocab_bot.webapi.routes.wordbank import router as wordbank_router
 
 __all__ = [
     "auth_router",
+    "exercises_router",
     "manifest_router",
     "me_router",
     "push_router",

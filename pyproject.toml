@@ -28,6 +28,10 @@ dev = [
 wordbank = [
     "pdfplumber>=0.11.11",
 ]
+# scripts/exercises/extract.py: grammar-test screenshots -> JSON with Claude (offline, never on the server)
+exercises = [
+    "anthropic>=2.20,<3",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -99,17 +99,22 @@ webapi    ─┴─►  services  →  repositories  →  persistence (store mix
   own `Database` in the lifespan; tests inject `AsyncMock` services on `app.state` and drive it with
   `httpx.ASGITransport`.
 - **`services/`** — business logic/orchestration (`UserService`, `TranslationService`, `ReviewService`,
-  `DueNotificationService`, `WordbankService`, `SpeechService`, `AppAuthService`, `PushService`). Take
+  `DueNotificationService`, `WordbankService`, `SpeechService`, `AppAuthService`, `PushService`,
+  `ExerciseService`). Take
   repositories + `Settings` via constructor injection. Never import `telegram`.
 - **`repositories/`** — thin async facades over `Database` store methods, one per aggregate (users, cards,
   pending). Domain-oriented method names, not SQL-oriented.
 - **`persistence/`** — `models.py` (SQLAlchemy ORM, `*Record` suffix), `types.py` (frozen dataclasses returned
-  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`, `AppAuthStore`, `PushStore`) each exposing a sync
+  upward, e.g. `BotUser`, `Card`), store mixins (`UserStore`, `CardStore`, `PendingStore`, `AppAuthStore`, `PushStore`, `ExerciseStore`) each exposing a sync
   `_x_sync` method wrapped by an async `def x` via `asyncio.to_thread`, and `utils.py` for ORM→domain mappers
   (`to_user()`, `to_card()`, `utc_now()`). `db.py`'s `Database` class inherits all store mixins; `init()` runs
   `create_all` plus additive raw-SQL migrations (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS`) — no Alembic yet.
 
 The API process loads the wordbank itself (same `WORDBANK_PATH`; `app.state.wordbank_service` is None without it).
+Grammar tests (`EXERCISES_PATH`, `vocab_bot/exercises.py`, `services/exercises.py`) are API-only: the bot never
+loads them, so `bot_data` has no exercise service. The exercises are JSON files made offline from textbook
+screenshots (`scripts/exercises/`, `docs/exercises.md`) — no screenshot or LLM code runs in the bot or the API;
+only runs and answers are in the database. Like the wordbank JSON they are course-derived: `data/` only, never committed.
 
 Dependencies are wired in `__main__.py::_post_init` and stashed on `application.bot_data` (`settings`, `db`,
 `http_client`, `user_service`, `translation_service`, `review_service`, `due_notification_service`,

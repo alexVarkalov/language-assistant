@@ -38,6 +38,7 @@ class MeResponse(BaseModel):
     due_count: int
     short_review_interval_minutes: int
     has_wordbank: bool = False  # the app shows its Words tab only when this deployment has WORDBANK_PATH
+    has_exercises: bool = False  # the Tests tab, only with EXERCISES_PATH
     # VAPID public key (applicationServerKey) when this deployment sends Web Push; None hides the switch.
     push_key: str | None = None
 
@@ -265,3 +266,67 @@ class PushUnsubscribe(BaseModel):
 
 class PushTestResponse(BaseModel):
     delivered: int  # devices the push services accepted the test for
+
+
+class ExerciseSummary(BaseModel):
+    """A grammar test in the Tests list, with the user's results (None/0 until they finish a run)."""
+
+    id: str
+    topic: str
+    title: str
+    gap_count: int
+    runs: int = 0
+    best_score: int | None = None
+    last_score: int | None = None
+    last_finished_at: datetime | None = None
+
+    @field_serializer("last_finished_at")
+    def _serialize_last_finished_at(self, value: datetime | None) -> str | None:
+        return None if value is None else _iso_utc(value)
+
+
+class ExercisesResponse(BaseModel):
+    exercises: list[ExerciseSummary]
+    max_tries: int
+
+
+class ExerciseItemOut(BaseModel):
+    """One sentence: its text around the gaps (`parts`, one more than `gaps`) and each gap's index in the
+    exercise (what answers refer to). Never the answers."""
+
+    parts: list[str]
+    gaps: list[int]
+    hint: str | None = None
+
+
+class ExerciseResponse(BaseModel):
+    id: str
+    topic: str
+    title: str
+    instructions: str | None = None
+    items: list[ExerciseItemOut]
+    gap_count: int
+    max_tries: int
+
+
+class ExerciseRunResponse(BaseModel):
+    run_id: int
+    exercise_id: str
+    total: int
+
+
+class ExerciseAnswerRequest(BaseModel):
+    gap_index: int = Field(ge=0)
+    answer: str = Field(min_length=1, max_length=200)
+
+
+class ExerciseAnswerResponse(BaseModel):
+    gap_index: int
+    correct: bool
+    status: Literal["correct", "retry", "failed"]
+    tries_used: int
+    tries_left: int
+    answer: str | None = None  # the expected answer, once the gap is settled
+    finished: bool
+    score: int
+    total: int

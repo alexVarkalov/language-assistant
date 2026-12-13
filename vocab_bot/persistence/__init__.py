@@ -5,6 +5,8 @@ from vocab_bot.persistence.types import (
     BotUser,
     Card,
     CardSchedule,
+    ExerciseAnswer,
+    ExerciseRun,
     PendingTranslation,
     PushSubscription,
 )
@@ -16,6 +18,8 @@ __all__ = [
     "BotUser",
     "Card",
     "CardSchedule",
+    "ExerciseAnswer",
+    "ExerciseRun",
     "PendingTranslation",
     "PushSubscription",
 ]

@@ -80,6 +80,8 @@ Environment variables:
 - `ADMIN_USER_IDS` (optional): comma-separated Telegram user IDs allowed to manage user access.
 - `WORDBANK_PATH` (optional): path to a parsed topic-dictionary JSON file (see "Wordbank" below). Unset by
   default — the `/wordbank` command only exists on deployments where this is set.
+- `EXERCISES_PATH` (optional): folder of grammar-test JSON files (fill-in-the-gap exercises, the app's Tests
+  tab; see "Grammar tests" below). Read by the API process only. Unset by default — no Tests tab.
 - `WEBAPP_URL` (**required**): public `https://` URL of the Telegram Mini App (see "Mini App" below). The bot
   sets it as the Menu Button and puts an "Open in app" button on review reminders; reviews happen only there,
   so the bot refuses to start without it.
@@ -149,6 +151,16 @@ not place, which should be none but the back-cover ISBN.
 
 Then set `WORDBANK_PATH=data/ru_<lang>_dictionary.json` in that deployment's `.env` and restart the bot.
 Any Russian pair can use a wordbank: words are `{ru, foreign}` (the RU↔PL file's older `pl` key still loads).
+
+## Grammar tests (fill-in-the-gap)
+
+On deployments with `EXERCISES_PATH` set, the app gets a Tests tab: exercises like a course book's "fill in
+the gap with the right form" (e.g. "Co lubisz pić? ___ (zielona herbata)" → "Zieloną herbatę"), listed by
+topic. A sentence can have several gaps; each gap allows 3 tries; the check ignores case and spaces but not
+diacritics, and the score is kept per user. The exercises are JSON files made **offline** from screenshots
+(`scripts/exercises/import_folders.py` for a folder per topic, `extract.py` for one screenshot, both with
+Claude; or by asking Claude Code), checked with `scripts/exercises/validate.py` and deployed like the wordbank (never
+committed: they come from course material). Workflow and file format: [`docs/exercises.md`](docs/exercises.md).
 
 ## Mini App (Telegram Web App)
 
@@ -520,6 +532,7 @@ git commit
 - `vocab_bot/translate.py`: translation provider (DeepL)
 - `vocab_bot/lang_detect.py`: script-based (Cyrillic vs Latin) direction auto-detection
 - `vocab_bot/wordbank.py`: topic-dictionary data model and loader (see "Wordbank" above)
+- `vocab_bot/exercises.py`: grammar-test file format, loader and answer check (see "Grammar tests" above)
 - `vocab_bot/srs.py`: SM-2 style scheduling logic
 - `vocab_bot/speech.py`: text-to-speech providers behind `SpeechSynthesizer` (edge-tts today)
 - `vocab_bot/scheduling.py`: the SM-2 and FSRS schedulers behind one interface (review + button previews)

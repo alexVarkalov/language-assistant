@@ -58,6 +58,7 @@ Current user and deployment facts the UI needs on boot.
   "due_count": 12,
   "short_review_interval_minutes": 10,
   "has_wordbank": true,
+  "has_exercises": true,
   "push_key": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4..."
 }
 ```
@@ -67,6 +68,7 @@ Current user and deployment facts the UI needs on boot.
 - `timezone` — IANA name or `"UTC"` when unset (mirrors `format_user_timezone`).
 - `due_count` — number of cards with `next_review_at <= now` for this user.
 - `has_wordbank` — the deployment has `WORDBANK_PATH`; the app shows its Wordbank tab only then.
+- `has_exercises` — the deployment has `EXERCISES_PATH` (grammar tests); the app shows its Tests tab only then.
 - `push_key` — the VAPID public key (base64url, `applicationServerKey`) when the deployment has
   `VAPID_PRIVATE_KEY`, else `null`; the installed app shows its Notifications switch only then.
 
@@ -198,6 +200,39 @@ already has are skipped or enriched, never duplicated) → `{ "topic_title", "ad
 topic) adds only those: the app lets the user untick words; no body adds the whole topic (the chat has no
 selection). `skipped` counts within the chosen words. Errors as above, plus `422 unknown_words` (a word that is
 not in the topic) and `422 validation_error`.
+
+### `GET /api/exercises`
+
+Grammar tests: fill-in-the-gap exercises from the JSON files in `EXERCISES_PATH` (loaded by the API process
+only; format and offline workflow in [../exercises.md](../exercises.md)), shared by every user of the
+deployment, with this user's results:
+`{ "exercises": [{ "id", "topic", "title", "gap_count", "runs", "best_score", "last_score",
+"last_finished_at" }], "max_tries": 3 }`. Sorted by `topic`, then `id` (the app groups the list by topic);
+`runs` counts finished runs, and the three result fields are `null` until there is one; scores count gaps. Errors: `404 exercises_disabled` (no `EXERCISES_PATH`).
+
+### `GET /api/exercises/{id}`
+
+One exercise **without its answers**: `{ "id", "topic", "title", "instructions", "items": [{ "parts", "gaps",
+"hint" }], "gap_count", "max_tries" }`. An item is one sentence: `parts` is its text around the gaps (one more
+part than gaps; base forms in brackets stay in the text) and `gaps` the gaps' indices, numbered across the
+whole exercise from 0; `hint` is an optional base form shown after the sentence (or `null`). Errors: `404 exercises_disabled`, `404 exercise_not_found`.
+
+### `POST /api/exercises/{id}/runs`
+
+Starts a run (a row in `exercise_runs`) → `{ "run_id", "exercise_id", "total" }`. The app starts one each time
+a test is opened; a run left unfinished stays unfinished and is not counted. Errors as above.
+
+### `POST /api/exercises/runs/{run_id}/answers`
+
+`{ "gap_index": 0, "answer": "zieloną herbatę" }` (1–200 characters). The server checks the answer
+(`vocab_bot/exercises.py`: case, surrounding and repeated spaces and a trailing full stop are ignored;
+diacritics are not, so `zielona herbate` is wrong), stores it in `exercise_answers`, and counts the tries
+itself, so a reload cannot reset them →
+`{ "gap_index", "correct", "status": "correct" | "retry" | "failed", "tries_used", "tries_left", "answer",
+"finished", "score", "total" }`. `answer` (the expected spelling) is set once the gap is settled: right, or
+wrong for the 3rd time (`failed`). When the last gap is settled `finished` is true and the run's `score` (gaps
+right) is stored. Errors: `404 run_not_found` (unknown, or another user's), `404 gap_not_found`,
+`409 gap_settled` (that gap, or the whole run, is already settled), `422 empty_answer`, `422 validation_error`.
 
 ### `GET /api/settings`, `PUT /api/settings`
 
