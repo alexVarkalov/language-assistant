@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts.exercises import import_folders, validate
+from scripts.exercises import import_folders, review, validate
 from scripts.exercises.common import extracted_json, request_params, summary, to_exercise_json
 from vocab_bot.exercises import load_exercises, parse_exercise
 
@@ -186,3 +186,40 @@ def test_a_running_batch_is_not_submitted_twice(
 def test_dry_run_calls_nothing(screenshots: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert import_folders.main([str(screenshots), "--out", str(tmp_path / "out"), "--dry-run"]) == 0
     assert "2 topics; 0 screenshots already imported, 3 to extract" in capsys.readouterr().out
+
+
+def _png(width: int) -> bytes:
+    return b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + width.to_bytes(4, "big") + (20).to_bytes(4, "big") + b"rest"
+
+
+def test_review_page_puts_each_exercise_next_to_its_screenshot(tmp_path: Path) -> None:
+    shots = tmp_path / "shots"
+    (shots / "Celownik").mkdir(parents=True)
+    (shots / "Celownik" / "Screenshot 1.png").write_bytes(_png(120))
+    (shots / "Biernik").mkdir()
+    (shots / "Biernik" / "Screenshot 2.png").write_bytes(_png(900))
+    out = tmp_path / "exercises"
+    out.mkdir()
+    good = to_exercise_json(EXTRACTED, topic="Celownik", title="1.2")
+    (out / "celownik-1.json").write_text(json.dumps(good, ensure_ascii=False))
+    (out / "biernik-2.json").write_text(json.dumps({"topic": "Biernik", "items": []}))
+    (out / "wolacz-9.json").write_text(json.dumps(good | {"topic": "Wołacz"}, ensure_ascii=False))
+    (out / ".import-batch.json").write_text("{}")
+
+    page_path = tmp_path / "review.html"
+    assert review.main([str(out), "--screenshots", str(shots), "--out", str(page_path)]) == 0
+    page = page_path.read_text()
+
+    assert page.count('class="card') == 3
+    assert 'Exercise review &middot; <span id="progress"></span> of 3' in page
+    assert '<b class="ans">Komu</b> pomaga Kasia? <b class="ans" title="also: Annie">Pani Annie<sup>+</sup></b>' in page
+    assert "Small screenshot (120 px wide)" in page
+    assert "900 px" not in page
+    assert "The validator refuses this file" in page
+    assert page.count("data:image/png;base64,") == 2
+    assert "no screenshot found" in page
+
+
+def test_png_width_reads_the_header_and_ignores_other_files() -> None:
+    assert review.png_width(_png(349)) == 349
+    assert review.png_width(b"\xff\xd8 a jpeg") is None

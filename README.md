@@ -159,7 +159,8 @@ the gap with the right form" (e.g. "Co lubisz pić? ___ (zielona herbata)" → "
 topic. A sentence can have several gaps; each gap allows 3 tries; the check ignores case and spaces but not
 diacritics, and the score is kept per user. The exercises are JSON files made **offline** from screenshots
 (`scripts/exercises/import_folders.py` for a folder per topic, `extract.py` for one screenshot, both with
-Claude; or by asking Claude Code), checked with `scripts/exercises/validate.py` and deployed like the wordbank (never
+Claude; or by asking Claude Code), reviewed next to their screenshots (`scripts/exercises/review.py`), checked
+with `scripts/exercises/validate.py` and deployed like the wordbank (never
 committed: they come from course material). Workflow and file format: [`docs/exercises.md`](docs/exercises.md).
 
 ## Mini App (Telegram Web App)
