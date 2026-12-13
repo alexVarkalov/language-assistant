@@ -156,6 +156,7 @@ DUE_POLL_INTERVAL=45
 SHORT_REVIEW_INTERVAL_MINUTES=10
 ADMIN_USER_IDS=123456789
 WORDBANK_PATH=data/ru_pl_dictionary.json      # optional; scp the JSON out-of-band as before
+EXERCISES_PATH=data/exercises                 # optional, API only: grammar tests, rsync the folder (docs/exercises.md)
 
 # Mini App
 WEBAPP_URL=https://vocab.example.com

@@ -29,6 +29,7 @@ async def test_me_returns_user_and_deployment_facts(app: FastAPI) -> None:
         "due_count": 12,
         "short_review_interval_minutes": 10,
         "has_wordbank": False,
+        "has_exercises": False,
         "push_key": None,
     }
     app.state.review_service.count_due_for_user.assert_awaited_once_with(user_id=123)
@@ -70,3 +71,15 @@ async def test_me_gives_the_push_key_when_the_deployment_sends_notifications(app
         response = await client.get("/api/me", headers=auth_header())
 
     assert response.json()["push_key"] == "BPublicKey"
+
+
+@pytest.mark.asyncio
+async def test_me_says_whether_the_deployment_has_grammar_tests(app: FastAPI) -> None:
+    app.state.user_service.record_seen.return_value = make_user()
+    app.state.review_service.count_due_for_user.return_value = 0
+    app.state.exercise_service = SimpleNamespace()
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get("/api/me", headers=auth_header())
+
+    assert response.json()["has_exercises"] is True

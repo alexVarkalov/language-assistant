@@ -17,6 +17,8 @@ export interface Me {
   short_review_interval_minutes: number;
   // Whether this deployment has a wordbank (the Words tab); absent on servers older than the app.
   has_wordbank?: boolean;
+  // Whether this deployment has grammar tests (the Tests tab); absent on older servers.
+  has_exercises?: boolean;
   // VAPID public key when the deployment sends notifications to the installed app; absent/null = none.
   push_key?: string | null;
 }
@@ -152,6 +154,58 @@ export interface UserSettings {
 export type SettingsUpdate = Partial<
   Pick<UserSettings, "locale" | "timezone" | "reminders_per_day" | "daily_reminder_time">
 >;
+
+// Grammar tests (Tests tab): fill-in-the-gap exercises; answers are checked by the server, never sent ahead.
+export interface ExerciseSummary {
+  id: string;
+  topic: string;
+  title: string;
+  gap_count: number;
+  runs: number; // finished runs by this user
+  best_score: number | null;
+  last_score: number | null;
+  last_finished_at: string | null;
+}
+
+export interface ExerciseList {
+  exercises: ExerciseSummary[];
+  max_tries: number;
+}
+
+// One sentence: parts[0] gap[0] parts[1] gap[1] ... parts[n]; `gaps` holds each gap's index in the exercise.
+export interface ExerciseItem {
+  parts: string[];
+  gaps: number[];
+  hint: string | null; // a base form shown after the sentence (most are inline in `parts`)
+}
+
+export interface Exercise {
+  id: string;
+  topic: string;
+  title: string;
+  instructions: string | null;
+  items: ExerciseItem[];
+  gap_count: number;
+  max_tries: number;
+}
+
+export interface ExerciseRunStart {
+  run_id: number;
+  exercise_id: string;
+  total: number;
+}
+
+export interface ExerciseAnswerResult {
+  gap_index: number;
+  correct: boolean;
+  status: "correct" | "retry" | "failed";
+  tries_used: number;
+  tries_left: number;
+  answer: string | null; // the expected answer, once the item is settled
+  finished: boolean;
+  score: number;
+  total: number;
+}
 
 export interface ErrorBody {
   error: string;

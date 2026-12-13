@@ -86,3 +86,26 @@ class PushSubscription:
     endpoint: str
     p256dh: str
     auth: str
+
+
+@dataclass(frozen=True)
+class ExerciseAnswer:
+    """One answer typed in a grammar-test run."""
+
+    gap_index: int
+    answer: str
+    correct: bool
+
+
+@dataclass(frozen=True)
+class ExerciseRun:
+    """One go at a grammar test, with every answer typed so far (oldest first)."""
+
+    id: int
+    user_id: int
+    exercise_id: str
+    gap_count: int
+    started_at: datetime
+    finished_at: datetime | None
+    score: int | None
+    answers: tuple[ExerciseAnswer, ...] = ()

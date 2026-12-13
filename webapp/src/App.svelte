@@ -14,10 +14,11 @@
   import Login from "./screens/Login.svelte";
   import Review from "./screens/Review.svelte";
   import Settings from "./screens/Settings.svelte";
+  import Tests from "./screens/Tests.svelte";
   import Words from "./screens/Words.svelte";
 
   type Screen = "loading" | "blocked" | "error" | "review" | "done";
-  type Tab = "review" | "add" | "words" | "settings";
+  type Tab = "review" | "add" | "words" | "tests" | "settings";
 
   // A language pair the app is signed in to: inside Telegram just the bot's own; in the installed app any of
   // the pairs this site lists (lib/pairs.ts), each with its own token, API and account.
@@ -168,6 +169,7 @@
     lastNextReviewAt = null;
     if (next.me !== null) locale = next.me.locale;
     if (tab === "words" && next.me?.has_wordbank === false) tab = "review";
+    if (tab === "tests" && next.me?.has_exercises !== true) tab = "review";
     window.scrollTo(0, 0);
     void loadQueue();
   }
@@ -341,6 +343,16 @@
           />
         </div>
       {/if}
+      {#if me.has_exercises}
+        <div class="pane" class:hidden={tab !== "tests"}>
+          <Tests
+            {api}
+            {locale}
+            active={tab === "tests"}
+            onauthlost={installed ? () => signedOut(currentId ?? "") : undefined}
+          />
+        </div>
+      {/if}
       <div class="pane" class:hidden={tab !== "settings"}>
         <Settings
           {api}
@@ -379,6 +391,12 @@
         <button class:active={tab === "words"} aria-current={tab === "words" ? "page" : undefined} onclick={() => selectTab("words")}>
           <span aria-hidden="true">📚</span>
           {t(locale, "tab_words")}
+        </button>
+      {/if}
+      {#if me.has_exercises}
+        <button class:active={tab === "tests"} aria-current={tab === "tests" ? "page" : undefined} onclick={() => selectTab("tests")}>
+          <span aria-hidden="true">✍︎</span>
+          {t(locale, "tab_tests")}
         </button>
       {/if}
       <button class:active={tab === "settings"} aria-current={tab === "settings" ? "page" : undefined} onclick={() => selectTab("settings")}>

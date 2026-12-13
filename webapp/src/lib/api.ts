@@ -1,5 +1,9 @@
 import type {
   ErrorBody,
+  Exercise,
+  ExerciseAnswerResult,
+  ExerciseList,
+  ExerciseRunStart,
   GradeResponse,
   KnownResponse,
   LoginResponse,
@@ -43,6 +47,10 @@ export interface Api {
   wordbankTopic(topicNumber: number): Promise<WordbankTopic>;
   // `words`: the foreign sides of the ticked words; without it the whole topic is added.
   addWordbankTopic(topicNumber: number, words?: string[]): Promise<WordbankAddResult>;
+  exercises(): Promise<ExerciseList>;
+  exercise(id: string): Promise<Exercise>;
+  startExercise(id: string): Promise<ExerciseRunStart>;
+  answerExercise(runId: number, gapIndex: number, answer: string): Promise<ExerciseAnswerResult>;
   settings(): Promise<UserSettings>;
   updateSettings(update: SettingsUpdate): Promise<UserSettings>;
   subscribePush(subscription: PushSubscriptionBody): Promise<void>;
@@ -160,6 +168,17 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
       request<WordbankAddResult>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`, {
         method: "POST",
         ...(words === undefined ? {} : { body: JSON.stringify({ words }) }),
+      }),
+    exercises: () => request<ExerciseList>(fetchImpl, authorization, "/api/exercises"),
+    exercise: (id) => request<Exercise>(fetchImpl, authorization, `/api/exercises/${encodeURIComponent(id)}`),
+    startExercise: (id) =>
+      request<ExerciseRunStart>(fetchImpl, authorization, `/api/exercises/${encodeURIComponent(id)}/runs`, {
+        method: "POST",
+      }),
+    answerExercise: (runId, gapIndex, answer) =>
+      request<ExerciseAnswerResult>(fetchImpl, authorization, `/api/exercises/runs/${runId}/answers`, {
+        method: "POST",
+        body: JSON.stringify({ gap_index: gapIndex, answer }),
       }),
     settings: () => request<UserSettings>(fetchImpl, authorization, "/api/settings"),
     updateSettings: (update) =>
