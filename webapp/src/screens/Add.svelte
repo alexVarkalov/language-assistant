@@ -22,6 +22,9 @@
   let input = $state<HTMLInputElement | null>(null);
   let filePicker = $state<HTMLInputElement | null>(null);
   let imported = $state<CsvImportResult | null>(null);
+  // Import state lives next to the import button (bottom of the tab), apart from the translate flow above.
+  let importing = $state(false);
+  let importError = $state("");
 
   function fail(failure: unknown, message: (code: string, detail: string) => string): void {
     if (failure instanceof ApiError && failure.status === 401 && onauthlost) {
@@ -73,23 +76,35 @@
     const picker = event.currentTarget as HTMLInputElement;
     const file = picker.files?.[0];
     picker.value = ""; // picking the same file again should import again
-    if (busy || file === undefined) return;
-    busy = true;
-    error = "";
+    if (busy || importing || file === undefined) return;
+    importing = true;
+    importError = "";
     imported = null;
     try {
       imported = await api.importCsv(file);
       hapticSuccess();
     } catch (failure) {
-      fail(failure, (code, detail) => {
-        if (code === "csv_too_large" || code === "csv_too_many") return t(locale, "add_import_too_large");
-        if (code === "csv_encoding") return t(locale, "add_import_encoding");
-        if (code === "csv_no_words" || code === "csv_unreadable") return t(locale, "add_import_no_words");
-        return t(locale, "add_import_failed", { error: detail });
-      });
+      if (failure instanceof ApiError && failure.status === 401 && onauthlost) {
+        onauthlost();
+        return;
+      }
+      const code = failure instanceof ApiError ? failure.code : "";
+      const detail = failure instanceof Error ? failure.message : String(failure);
+      if (code === "csv_too_large" || code === "csv_too_many") importError = t(locale, "add_import_too_large");
+      else if (code === "csv_encoding") importError = t(locale, "add_import_encoding");
+      else if (code === "csv_no_words" || code === "csv_unreadable") importError = t(locale, "add_import_no_words");
+      else importError = t(locale, "add_import_failed", { error: detail });
     } finally {
-      busy = false;
+      importing = false;
     }
+  }
+
+  function importSummary(result: CsvImportResult): string {
+    const skipped = result.skipped > 0 ? t(locale, "add_import_skipped", { skipped: result.skipped }) : "";
+    if (result.added === 0 && result.existing > 0) {
+      return t(locale, "add_import_nothing_new", { existing: result.existing }) + skipped;
+    }
+    return t(locale, "add_import_done", { added: result.added, existing: result.existing }) + skipped;
   }
 
   function firstReviewIn(card: { first_review_at: string }): string {
@@ -111,21 +126,6 @@
     />
     <button type="submit" disabled={busy || text.trim() === ""}>{t(locale, "add_translate")}</button>
   </form>
-
-  {#if imported !== null}
-    <section class="saved" aria-live="polite">
-      <p>
-        ✓ {t(locale, "add_import_done", {
-          added: imported.added,
-          existing: imported.existing,
-          skipped: imported.skipped,
-        })}
-      </p>
-      {#if imported.added > 0}
-        <p class="hint">{t(locale, "add_first_review", { in: firstReviewIn(imported) })}</p>
-      {/if}
-    </section>
-  {/if}
 
   {#if error}
     <p class="error" role="alert">{error}</p>
@@ -162,8 +162,21 @@
       hidden
       onchange={(event) => void importFile(event)}
     />
-    <button class="secondary" disabled={busy} onclick={() => filePicker?.click()}>{t(locale, "add_import")}</button>
-    <p class="hint">{t(locale, "add_import_hint")}</p>
+    <button class="secondary" disabled={busy || importing} onclick={() => filePicker?.click()}>
+      {importing ? t(locale, "add_importing") : t(locale, "add_import")}
+    </button>
+    {#if importError}
+      <p class="error" role="alert">{importError}</p>
+    {:else if imported !== null}
+      <div class="saved" aria-live="polite">
+        <p>✓ {importSummary(imported)}</p>
+        {#if imported.added > 0}
+          <p class="hint">{t(locale, "add_first_review", { in: firstReviewIn(imported) })}</p>
+        {/if}
+      </div>
+    {:else}
+      <p class="hint">{t(locale, "add_import_hint")}</p>
+    {/if}
   </section>
 </div>
 
