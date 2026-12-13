@@ -116,6 +116,21 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "wordbank_books_header": "Choose a word list:",
         "wordbank_book_default": "Topic dictionary",
         "wordbank_topic_missing": "That topic no longer exists.",
+        "start_csv_hint": (
+            "Have a word list? Send me a .csv file with a word and its translation on each line "
+            "(a Quizlet export works) and I will add them all as cards."
+        ),
+        "csv_import_done": (
+            "Imported your word list: {added} new cards, {existing} words you already had, {skipped} lines skipped."
+        ),
+        "csv_import_too_large": "That file is too large. Send a CSV of up to 512 KB.",
+        "csv_import_too_many": "That file has more than 1000 words. Split it into smaller files.",
+        "csv_import_encoding": "I could not read that file. Save it as CSV in UTF-8 and send it again.",
+        "csv_import_unreadable": "That does not look like a CSV file.",
+        "csv_import_no_words": (
+            "I found no word pairs in that file. Each line needs a word and its translation, "
+            "separated by a comma, semicolon or tab."
+        ),
     },
     "ru": {
         "access_disabled": "Ваш доступ к боту отключен. Если это ошибка, свяжитесь с администратором.",
@@ -226,6 +241,22 @@ _MESSAGES: Mapping[str, Mapping[str, str]] = {
         "wordbank_books_header": "Выберите словарь:",
         "wordbank_book_default": "Тематический словарь",
         "wordbank_topic_missing": "Эта тема больше не существует.",
+        "start_csv_hint": (
+            "Есть свой список слов? Пришлите .csv-файл со словом и переводом в каждой строке "
+            "(подойдёт экспорт из Quizlet) — я добавлю их все в карточки."
+        ),
+        "csv_import_done": (
+            "Список слов загружен: новых карточек — {added}, уже были в списке — {existing}, "
+            "пропущено строк — {skipped}."
+        ),
+        "csv_import_too_large": "Файл слишком большой. Пришлите CSV размером до 512 КБ.",
+        "csv_import_too_many": "В файле больше 1000 слов. Разделите его на несколько файлов.",
+        "csv_import_encoding": "Не удалось прочитать файл. Сохраните его как CSV в кодировке UTF-8 и пришлите снова.",
+        "csv_import_unreadable": "Это не похоже на CSV-файл.",
+        "csv_import_no_words": (
+            "В файле не нашлось пар слов. В каждой строке должны быть слово и перевод, "
+            "разделённые запятой, точкой с запятой или табуляцией."
+        ),
     },
 }
 

@@ -11,6 +11,8 @@ schedules reviews with FSRS or the original SM-2 style algorithm (`SCHEDULER`, p
 - Auto-detect which of the deployment's two languages you typed (by script) and translate to the other
 - Translate text with DeepL (`DEEPL_API_KEY` required)
 - Show multiple translation options and save the chosen one
+- Import your own word list from a CSV file (a Quizlet export works): send it to the bot, or use
+  "Import a word list" on the app's Add tab
 - Background due-card polling with one consolidated "N cards to review" reminder per user, sent at fixed
   local times the user picks with `/reminders` (1, 2 or 3 times a day); reviews happen in the Mini App
 - Self-grading flow (`Again`, `Hard`, `Good`, `Easy`, each showing when the card would come back) in the
@@ -110,6 +112,14 @@ Environment variables:
 - Send a word/phrase in either of the deployment's two languages — the bot detects which one and translates
   to the other.
 - Click `Save & learn` to create/update a card.
+- Send a `.csv` file (as a document) to import a whole word list: one word and its translation per line,
+  separated by a comma, semicolon or tab (a Quizlet "question,answer" export works as is). The columns may be
+  in either order, even line by line: each cell's language is detected by script, so a header row is skipped
+  on its own. Every pair is saved like `Save & learn` (a word you already have gets the translation added to
+  its card, its schedule untouched), first review in `SHORT_REVIEW_INTERVAL_MINUTES`. The bot replies with how
+  many cards were added, how many words you already had and how many lines it skipped. Up to 512 KB and 1000
+  words per file, UTF-8 (or UTF-16); parsing lives in `vocab_bot/word_csv.py`. The app's Add tab has the same
+  import.
 - When cards are due, the bot sends one "N cards to review" reminder at your next reminder time, with an
   **Open in app** button (also reachable any time via the Menu Button next to the input field). Reviews
   happen only in the Mini App.

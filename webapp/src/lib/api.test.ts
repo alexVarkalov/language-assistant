@@ -95,6 +95,23 @@ describe("createApi", () => {
     expect(new Headers(saveInit?.headers).get("Authorization")).toBe("Bearer tok");
   });
 
+  it("uploads a word list file as is, as text/csv", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, { added: 1 }));
+    const api = createApi(bearerAuth("tok"), fetchImpl);
+    const file = new Blob(['"dom","дом"\n'], { type: "text/csv" });
+
+    const result = await api.importCsv(file);
+
+    expect(result.added).toBe(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe("/api/cards/import");
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(file);
+    const headers = new Headers(init?.headers);
+    expect(headers.get("Content-Type")).toBe("text/csv");
+    expect(headers.get("Authorization")).toBe("Bearer tok");
+  });
+
   it("browses the wordbank, adds a topic and updates settings", async () => {
     const fetchImpl = vi.fn<FetchLike>().mockImplementation(async () => jsonResponse(200, {}));
     const api = createApi(bearerAuth("tok"), fetchImpl);

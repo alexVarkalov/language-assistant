@@ -49,6 +49,7 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         ),
         "",
         t(locale, "start_review"),
+        t(locale, "start_csv_hint"),
         "",
         t(locale, "start_grading"),
     ]

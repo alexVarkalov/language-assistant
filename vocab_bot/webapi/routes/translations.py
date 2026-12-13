@@ -4,12 +4,19 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Path
+from fastapi import APIRouter, Path, Request
 
 from vocab_bot.lang_detect import resolve_direction
 from vocab_bot.translate import TranslationError
 from vocab_bot.webapi.deps import ApiError, CurrentUser, HttpClientDep, SettingsDep, TranslationServiceDep
-from vocab_bot.webapi.schemas import SavedCardResponse, SaveTranslationRequest, TranslateRequest, TranslationResponse
+from vocab_bot.webapi.schemas import (
+    CsvImportResponse,
+    SavedCardResponse,
+    SaveTranslationRequest,
+    TranslateRequest,
+    TranslationResponse,
+)
+from vocab_bot.word_csv import MAX_FILE_BYTES, WordCsvError
 
 logger = logging.getLogger(__name__)
 
@@ -68,5 +75,30 @@ async def save_translation(
         target_text=saved.target_text,
         source_lang=saved.source_lang,
         target_lang=saved.target_lang,
+        first_review_at=datetime.now(tz=UTC) + timedelta(minutes=settings.short_review_interval_minutes),
+    )
+
+
+@router.post("/cards/import", response_model=CsvImportResponse)
+async def import_csv(
+    request: Request,
+    user: CurrentUser,
+    settings: SettingsDep,
+    translation_service: TranslationServiceDep,
+) -> CsvImportResponse:
+    """A word list file as the raw request body (the app sends the picked file as is): every row a card."""
+    declared = request.headers.get("content-length")
+    if declared is not None and declared.isdigit() and int(declared) > MAX_FILE_BYTES:
+        raise ApiError(413, "csv_too_large", f"the file is larger than {MAX_FILE_BYTES // 1024} KB")
+    data = await request.body()
+    try:
+        result = await translation_service.import_csv(user_id=user.telegram_id, data=data)
+    except WordCsvError as error:
+        status = 413 if error.code in ("csv_too_large", "csv_too_many") else 422
+        raise ApiError(status, error.code, str(error)) from error
+    return CsvImportResponse(
+        added=result.added,
+        existing=result.existing,
+        skipped=result.skipped,
         first_review_at=datetime.now(tz=UTC) + timedelta(minutes=settings.short_review_interval_minutes),
     )

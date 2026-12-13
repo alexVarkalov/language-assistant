@@ -212,6 +212,17 @@ class WordbankAddRequest(BaseModel):
     words: list[str] = Field(min_length=1, max_length=1000)
 
 
+class CsvImportResponse(BaseModel):
+    added: int
+    existing: int
+    skipped: int
+    first_review_at: datetime
+
+    @field_serializer("first_review_at")
+    def _serialize_first_review_at(self, value: datetime) -> str:
+        return _iso_utc(value)
+
+
 class WordbankAddResponse(BaseModel):
     topic_title: str
     added: int

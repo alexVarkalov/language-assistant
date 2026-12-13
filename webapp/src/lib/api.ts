@@ -1,4 +1,5 @@
 import type {
+  CsvImportResult,
   ErrorBody,
   Exercise,
   ExerciseAnswerResult,
@@ -43,6 +44,8 @@ export interface Api {
   audio(cardId: number): Promise<Blob>;
   translate(text: string): Promise<Translation>;
   saveTranslation(translationId: string, optionIndex: number): Promise<SavedCard>;
+  // A word list file (CSV, a Quizlet export) sent as is: every line a card.
+  importCsv(file: Blob): Promise<CsvImportResult>;
   wordbank(): Promise<Wordbank>;
   wordbankTopic(topicNumber: number): Promise<WordbankTopic>;
   // `words`: the foreign sides of the ticked words; without it the whole topic is added.
@@ -88,7 +91,7 @@ async function send(
 ): Promise<Response> {
   const headers = new Headers(init.headers);
   if (authorization !== null) headers.set("Authorization", authorization);
-  if (init.body !== undefined) headers.set("Content-Type", "application/json");
+  if (init.body !== undefined && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const options: RequestInit = { ...init, headers };
 
   let response: Response;
@@ -161,6 +164,12 @@ export function createApi(authorization: string, fetchImpl: FetchLike = (i, o) =
       request<SavedCard>(fetchImpl, authorization, `/api/translations/${encodeURIComponent(translationId)}/save`, {
         method: "POST",
         body: JSON.stringify({ option_index: optionIndex }),
+      }),
+    importCsv: (file) =>
+      request<CsvImportResult>(fetchImpl, authorization, "/api/cards/import", {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: file,
       }),
     wordbank: () => request<Wordbank>(fetchImpl, authorization, "/api/wordbank"),
     wordbankTopic: (topicNumber) => request<WordbankTopic>(fetchImpl, authorization, `/api/wordbank/topics/${topicNumber}`),

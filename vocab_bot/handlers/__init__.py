@@ -11,6 +11,7 @@ from vocab_bot.handlers.commands import (
     cmd_timezone,
     cmd_users,
 )
+from vocab_bot.handlers.documents import CSV_DOCUMENT, on_csv_document
 from vocab_bot.handlers.errors import on_error
 from vocab_bot.handlers.login import cmd_login
 from vocab_bot.handlers.messages import on_text_message
@@ -41,4 +42,5 @@ def register_handlers(application: Application) -> None:
         application.add_handler(CallbackQueryHandler(on_wordbank_callback, pattern=r"^wb:"))
 
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text_message))
+    application.add_handler(MessageHandler(CSV_DOCUMENT, on_csv_document))
     application.add_error_handler(on_error)
