@@ -160,3 +160,46 @@ async def test_save_rejects_a_negative_option(authed_app: FastAPI) -> None:
 
     assert response.status_code == 422
     authed_app.state.translation_service.save_pending_as_card.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_import_csv_passes_the_raw_file_and_reports_counts(authed_app: FastAPI) -> None:
+    from vocab_bot.services.translation import CsvImportResult
+
+    service = authed_app.state.translation_service
+    service.import_csv.return_value = CsvImportResult(added=2, existing=1, skipped=0)
+    body = '"question","answer"\n"dom","дом"\n'.encode()
+
+    async with _client(authed_app) as client:
+        response = await client.post(
+            "/api/cards/import", content=body, headers={**auth_header(), "Content-Type": "text/csv"}
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert (payload["added"], payload["existing"], payload["skipped"]) == (2, 1, 0)
+    service.import_csv.assert_awaited_once_with(user_id=123, data=body)
+
+
+@pytest.mark.asyncio
+async def test_import_csv_unusable_file_is_422_with_its_code(authed_app: FastAPI) -> None:
+    from vocab_bot.word_csv import WordCsvError
+
+    authed_app.state.translation_service.import_csv.side_effect = WordCsvError("csv_no_words", "no word pairs")
+
+    async with _client(authed_app) as client:
+        response = await client.post("/api/cards/import", content=b"x", headers=auth_header())
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "csv_no_words"
+
+
+@pytest.mark.asyncio
+async def test_import_csv_refuses_a_large_body_before_reading_it(authed_app: FastAPI) -> None:
+    from vocab_bot.word_csv import MAX_FILE_BYTES
+
+    async with _client(authed_app) as client:
+        response = await client.post("/api/cards/import", content=b"a" * (MAX_FILE_BYTES + 1), headers=auth_header())
+
+    assert response.status_code == 413
+    authed_app.state.translation_service.import_csv.assert_not_awaited()

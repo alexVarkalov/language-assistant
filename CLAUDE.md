@@ -221,8 +221,9 @@ With `push_service` set, `due_poll` first tries the user's Web Push subscription
 - **Every grade is logged**: `CardStore._update_card_srs_sync` writes a `review_logs` row (the card as it was
   shown + the grade + the new schedule) in the same transaction as the card update. Nothing reads it yet; it
   is the review history a future FSRS scheduler needs to fit its weights. Any new grading path must keep it.
-- **Cards are stored native-language-first**: both save paths (`TranslationService.save_pending_as_card`,
-  `WordbankService.add_topic_words`) run `canonical_sides()` from `services/orientation.py` before hitting
+- **Cards are stored native-language-first**: every save path (`TranslationService.save_pending_as_card`,
+  `TranslationService.import_csv` — a CSV word list from the chat or `POST /api/cards/import`, parsed by the
+  pure `vocab_bot/word_csv.py` — and `WordbankService.add_topic_words`) runs `canonical_sides()` from `services/orientation.py` before hitting
   the repository, so the unique key `(user_id, source_lang, target_lang, source_text)` collapses a word
   typed in either language onto one card. Anything new that creates cards must do the same. `upsert_card`
   never overwrites an existing row: it inserts, or folds the new translation into the card's target side via

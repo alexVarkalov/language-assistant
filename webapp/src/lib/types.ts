@@ -127,6 +127,13 @@ export interface WordbankTopic {
   added_count: number;
 }
 
+export interface CsvImportResult {
+  added: number;
+  existing: number; // words the user already had a card for
+  skipped: number; // lines that were not a word pair
+  first_review_at: string;
+}
+
 export interface WordbankAddResult {
   topic_title: string;
   added: number;

@@ -178,6 +178,18 @@ Body `{ "option_index": 1 }` (default 0) → `{ "source_text", "target_text", "s
 translation merged in). The pending translation is consumed. Errors: `404 translation_not_found` (already saved
 or unknown).
 
+### `POST /api/cards/import`
+
+The raw word list file as the request body (the app sends the picked file as is, `Content-Type: text/csv`;
+the type is not checked) → `{ "added", "existing", "skipped", "first_review_at" }`. Parsed by
+`vocab_bot/word_csv.py` (one word and its translation per line, comma/semicolon/tab, either column order, a
+header row skipped) and saved by `TranslationService.import_csv`: each pair through `canonical_sides`, then
+`insert_if_missing`, or `upsert` when the user already has the card (`existing`: the translation merged in, the
+schedule untouched). `skipped` counts lines that are not a word pair. Same import as sending a `.csv` to the bot.
+Errors: `413 csv_too_large` (over 512 KB, refused from `Content-Length` before reading), `413 csv_too_many`
+(over 1000 words), `422 csv_encoding` (not UTF-8/UTF-16), `422 csv_unreadable`, `422 csv_no_words`. nginx's
+default `client_max_body_size` (1 MB) is above the limit, so no nginx change is needed.
+
 ### `GET /api/wordbank`
 
 The deployment's wordbank (the files in `WORDBANK_PATH`, loaded by the API process too) as

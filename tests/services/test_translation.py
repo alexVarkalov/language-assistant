@@ -161,3 +161,31 @@ async def test_saving_keeps_the_typed_sides_without_a_native_language() -> None:
 
     kwargs = card_repo.upsert.await_args.kwargs
     assert (kwargs["source_lang"], kwargs["source_text"]) == ("PL", "dom")
+
+
+@pytest.mark.asyncio
+async def test_import_csv_saves_native_first_and_folds_existing_words() -> None:
+    card_repo = AsyncMock()
+    card_repo.insert_if_missing.side_effect = [True, False]
+    service = TranslationService(_settings(native_lang="RU"), AsyncMock(), card_repo)
+
+    result = await service.import_csv(user_id=7, data="question,answer\nhouse,дом\nкот,cat\nonly\n".encode())
+
+    assert (result.added, result.existing, result.skipped) == (1, 1, 1)
+    first = card_repo.insert_if_missing.await_args_list[0].kwargs
+    assert (first["source_lang"], first["source_text"], first["target_text"]) == ("RU", "дом", "house")
+    assert first["user_id"] == 7
+    assert first["repetition"] == 0
+    second = card_repo.upsert.await_args.kwargs
+    assert (second["source_text"], second["target_text"]) == ("кот", "cat")
+
+
+@pytest.mark.asyncio
+async def test_import_csv_raises_for_an_unusable_file() -> None:
+    from vocab_bot.word_csv import WordCsvError
+
+    card_repo = AsyncMock()
+    service = TranslationService(_settings(), AsyncMock(), card_repo)
+    with pytest.raises(WordCsvError):
+        await service.import_csv(user_id=7, data=b"question,answer\n")
+    card_repo.insert_if_missing.assert_not_awaited()

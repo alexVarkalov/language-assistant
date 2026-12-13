@@ -2,7 +2,7 @@
   import { ApiError, type Api } from "../lib/api";
   import { formatInterval, t } from "../lib/i18n";
   import { hapticSuccess } from "../lib/telegram";
-  import type { LangPair, Locale, SavedCard, Translation } from "../lib/types";
+  import type { CsvImportResult, LangPair, Locale, SavedCard, Translation } from "../lib/types";
 
   interface Props {
     api: Api;
@@ -20,6 +20,8 @@
   let translation = $state<Translation | null>(null);
   let saved = $state<SavedCard[]>([]);
   let input = $state<HTMLInputElement | null>(null);
+  let filePicker = $state<HTMLInputElement | null>(null);
+  let imported = $state<CsvImportResult | null>(null);
 
   function fail(failure: unknown, message: (code: string, detail: string) => string): void {
     if (failure instanceof ApiError && failure.status === 401 && onauthlost) {
@@ -67,7 +69,30 @@
     }
   }
 
-  function firstReviewIn(card: SavedCard): string {
+  async function importFile(event: Event): Promise<void> {
+    const picker = event.currentTarget as HTMLInputElement;
+    const file = picker.files?.[0];
+    picker.value = ""; // picking the same file again should import again
+    if (busy || file === undefined) return;
+    busy = true;
+    error = "";
+    imported = null;
+    try {
+      imported = await api.importCsv(file);
+      hapticSuccess();
+    } catch (failure) {
+      fail(failure, (code, detail) => {
+        if (code === "csv_too_large" || code === "csv_too_many") return t(locale, "add_import_too_large");
+        if (code === "csv_encoding") return t(locale, "add_import_encoding");
+        if (code === "csv_no_words" || code === "csv_unreadable") return t(locale, "add_import_no_words");
+        return t(locale, "add_import_failed", { error: detail });
+      });
+    } finally {
+      busy = false;
+    }
+  }
+
+  function firstReviewIn(card: { first_review_at: string }): string {
     return formatInterval(Math.max(0, Date.parse(card.first_review_at) - Date.now()), locale);
   }
 </script>
@@ -86,6 +111,21 @@
     />
     <button type="submit" disabled={busy || text.trim() === ""}>{t(locale, "add_translate")}</button>
   </form>
+
+  {#if imported !== null}
+    <section class="saved" aria-live="polite">
+      <p>
+        ✓ {t(locale, "add_import_done", {
+          added: imported.added,
+          existing: imported.existing,
+          skipped: imported.skipped,
+        })}
+      </p>
+      {#if imported.added > 0}
+        <p class="hint">{t(locale, "add_first_review", { in: firstReviewIn(imported) })}</p>
+      {/if}
+    </section>
+  {/if}
 
   {#if error}
     <p class="error" role="alert">{error}</p>
@@ -113,6 +153,18 @@
       {/each}
     </section>
   {/if}
+
+  <section class="import">
+    <input
+      bind:this={filePicker}
+      type="file"
+      accept=".csv,.tsv,.txt,text/csv,text/plain"
+      hidden
+      onchange={(event) => void importFile(event)}
+    />
+    <button class="secondary" disabled={busy} onclick={() => filePicker?.click()}>{t(locale, "add_import")}</button>
+    <p class="hint">{t(locale, "add_import_hint")}</p>
+  </section>
 </div>
 
 <style>
@@ -172,6 +224,18 @@
     padding: 12px 16px;
     border-radius: var(--radius);
     background: var(--bg-secondary);
+  }
+
+  .import {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .secondary {
+    background: var(--bg-secondary);
+    color: var(--text);
   }
 
   .error {
